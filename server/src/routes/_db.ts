@@ -1,0 +1,11 @@
+import type { Request } from "express";
+import { dbFor, userTokenFrom } from "../db/client";
+
+/**
+ * Client PostgREST lié à la requête entrante : le JWT de l'utilisateur est
+ * transmis tel quel, donc les politiques RLS s'appliquent exactement comme
+ * pour les applications terrain et administration.
+ */
+export function dbFrom(req: Request) {
+  return dbFor(userTokenFrom(req.headers.authorization));
+}

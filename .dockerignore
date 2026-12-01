@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-server
+android
+ios
+.git
+.github
+supabase
+netlify
+**/*.log
+.env*

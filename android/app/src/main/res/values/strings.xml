@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SOR-AB</string>
+    <string name="title_activity_main">SOR-AB</string>
+    <string name="package_name">com.sorab.workforce</string>
+    <string name="custom_url_scheme">com.sorab.workforce</string>
+</resources>

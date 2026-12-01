@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+dist-server/
+build/
+.vite/
+
+# native
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/release/
+android/key.properties
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+
+# tooling
+.DS_Store
+*.log
+coverage/
+.netlify/
+.eslintcache
+
+# Capacitor — web assets are synced by CI (`pnpm cap:sync android`)
+android/app/src/main/assets/public/
+build-artifacts/
+dist-web/

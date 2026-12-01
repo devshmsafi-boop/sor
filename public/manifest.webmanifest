@@ -1,0 +1,12 @@
+{
+  "name": "SOR-AB — Workforce Performance & HSE Intelligence",
+  "short_name": "SOR-AB",
+  "description": "Pilotage de la performance opérationnelle, comportementale et sécurité.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0A3B2B",
+  "lang": "fr",
+  "orientation": "any",
+  "icons": []
+}

@@ -1,0 +1,7 @@
+packages:
+  - "."
+
+# pnpm 12 n'exécute plus les scripts de build par défaut : autorisation explicite
+# des binaires natifs requis par Vite (esbuild).
+allowBuilds:
+  esbuild: true

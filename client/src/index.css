@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f6f8f5;
+  --surface: #ffffff;
+  --surface-2: #f8fbf8;
+  --navy: #0a3b2b;
+  --blue: #12784f;
+  --blue-soft: #e7f4ec;
+  --green: #1f9d63;
+  --green-soft: #e6f5ec;
+  --amber: #e8b52c;
+  --amber-soft: #fdf5df;
+  --red: #d2544e;
+  --red-soft: #fceceb;
+  --accent: #f2b233;
+  --accent-soft: #fdf3d8;
+  --ink: #14201a;
+  --ink-2: #64756c;
+  --ink-3: #94a29b;
+  --line: #e4ebe5;
+  --line-strong: #d0dbd3;
+  --sidebar: #0a3b2b;
+  --sidebar-ink: #c9e0d3;
+  --shadow: 0 1px 2px rgba(10, 59, 43, 0.04), 0 1px 3px rgba(10, 59, 43, 0.06);
+  --shadow-lg: 0 12px 32px -8px rgba(10, 59, 43, 0.18), 0 2px 8px rgba(10, 59, 43, 0.06);
+}
+
+.dark {
+  --bg: #0c1713;
+  --surface: #121f19;
+  --surface-2: #16261f;
+  --navy: #0a3b2b;
+  --blue: #3fbe8a;
+  --blue-soft: #122c22;
+  --green: #45c48f;
+  --green-soft: #122c22;
+  --amber: #e9be55;
+  --amber-soft: #2b2414;
+  --red: #e06b62;
+  --red-soft: #2e1a1a;
+  --accent: #e9be55;
+  --accent-soft: #2b2414;
+  --ink: #e9f1ec;
+  --ink-2: #9db0a6;
+  --ink-3: #77897f;
+  --line: #1e3129;
+  --line-strong: #2a4238;
+  --sidebar: #05100c;
+  --sidebar-ink: #9fbdad;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 16px 40px -12px rgba(0, 0, 0, 0.65);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-navy: var(--navy);
+  --color-brand: var(--blue);
+  --color-accent: var(--accent);
+  --color-accentsoft: var(--accent-soft);
+  --color-brandsoft: var(--blue-soft);
+  --color-ok: var(--green);
+  --color-oksoft: var(--green-soft);
+  --color-warn: var(--amber);
+  --color-warnsoft: var(--amber-soft);
+  --color-bad: var(--red);
+  --color-badsoft: var(--red-soft);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink-2);
+  --color-ink3: var(--ink-3);
+  --color-line: var(--line);
+  --color-linestrong: var(--line-strong);
+  --color-sidebar: var(--sidebar);
+  --color-sidebarink: var(--sidebar-ink);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --radius-card: 12px;
+
+  --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-slide-in: slide-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes rise {
+  from { transform: translateY(10px) scale(0.995); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "tnum";
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.015em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--blue) 22%, transparent);
+  }
+}
+
+@layer utilities {
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  .scroll-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 999px;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--line) 70%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--line) 70%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+}
+
+.recharts-text {
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--line);
+}
+.recharts-default-tooltip {
+  border-radius: 10px !important;
+}
+.recharts-surface {
+  overflow: visible;
+}
+input[type="range"] {
+  accent-color: var(--blue);
+}
