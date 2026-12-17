@@ -51,7 +51,10 @@ function buildQuery(opts: SelectOptions): string {
 }
 
 export class PostgrestClient {
-  constructor(private readonly userToken?: string | null) {}
+  constructor(
+    private readonly userToken?: string | null,
+    private readonly adminAuthenticated = false
+  ) {}
 
   private async request<T>(
     table: string,
@@ -71,9 +74,10 @@ export class PostgrestClient {
       );
     }
     const url = `${dbConfig.url}${dbConfig.restPath}/${table}${query ? `?${query}` : ""}`;
+    const useServiceRole = this.adminAuthenticated && dbConfig.authMode === "service" && dbConfig.allowServiceRole;
     const headers: Record<string, string> = {
-      apikey: apiKey(),
-      Authorization: `Bearer ${bearerFor(this.userToken)}`,
+      apikey: useServiceRole ? dbConfig.serviceRoleKey : apiKey(),
+      Authorization: `Bearer ${useServiceRole ? dbConfig.serviceRoleKey : bearerFor(this.userToken)}`,
       Accept: "application/json",
       "Accept-Profile": dbConfig.schema,
       ...extraHeaders,
@@ -160,8 +164,8 @@ export class PostgrestClient {
   }
 }
 
-export function dbFor(userToken?: string | null): PostgrestClient {
-  return new PostgrestClient(userToken);
+export function dbFor(userToken?: string | null, adminAuthenticated = false): PostgrestClient {
+  return new PostgrestClient(userToken, adminAuthenticated);
 }
 
 /** Bearer token of the incoming request, if any (forwarded to PostgREST). */

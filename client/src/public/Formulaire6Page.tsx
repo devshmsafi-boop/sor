@@ -41,7 +41,7 @@ type IndicatorState = Record<IndicatorKey, IndicatorEntry>;
 
 function emptyIndicators(): IndicatorState {
   return INDICATOR_FIELDS.reduce((acc, f) => {
-    acc[f.key] = { valeur: "", observation: "" };
+    acc[f.key] = { valeur: f.nullable ? "" : "0", observation: "" };
     return acc;
   }, {} as IndicatorState);
 }
@@ -49,20 +49,30 @@ function emptyIndicators(): IndicatorState {
 type LoadState = "loading" | "ready" | "error";
 type SubmitState = "idle" | "submitting" | "success" | "error";
 
+const DEFAULT_CONTRACT = {
+  numeroContrat: "2200006309/26",
+  libelle: "Soutraitance des travaux de proccédés des Atelier Phosphoriques MPI SAFI",
+  chefDeProjet: "SAID NAJIH",
+  entreprise: "SVN",
+  dureeTravaux: "1 ans",
+  frequenceSuivi: "Mensuell",
+};
+
 export default function Formulaire6Page() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [contracts, setContracts] = useState<ContractDTO[]>([]);
   const [contractId, setContractId] = useState<string>("");
 
-  const [periodeDebut, setPeriodeDebut] = useState("");
-  const [periodeFin, setPeriodeFin] = useState("");
+  const [periodeDebut, setPeriodeDebut] = useState("2026-01-01");
+  const [periodeFin, setPeriodeFin] = useState("2026-02-01");
   const [indicators, setIndicators] = useState<IndicatorState>(emptyIndicators);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [persistenceWarning, setPersistenceWarning] = useState<string | null>(null);
 
   // Le bloc contrat (Contrat N° / Libellé / Chef de projet / Entreprise /
   // Durée / Fréquence) est toujours chargé depuis la base, jamais saisi à
@@ -82,7 +92,8 @@ export default function Formulaire6Page() {
         if (!active) return;
         const apiErr = err instanceof ApiError ? err : null;
         setLoadError(apiErr?.userMessage ?? "Impossible de charger la liste des contrats.");
-        setLoadState("error");
+        setContracts([]);
+        setLoadState("ready");
       });
     return () => {
       active = false;
@@ -107,7 +118,7 @@ export default function Formulaire6Page() {
 
   function validate(): Record<string, string> {
     const errors: Record<string, string> = {};
-    if (!contractId) errors.contractId = "Sélectionnez le contrat concerné.";
+    if (contracts.length > 1 && !contractId) errors.contractId = "Sélectionnez le contrat concerné.";
     if (!periodeDebut) errors.periodeDebut = "Date de début requise.";
     if (!periodeFin) errors.periodeFin = "Date de fin requise.";
     if (periodeDebut && periodeFin && periodeFin < periodeDebut) {
@@ -129,42 +140,20 @@ export default function Formulaire6Page() {
     e.preventDefault();
     const errors = validate();
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0 || !selectedContract) return;
+    if (Object.keys(errors).length > 0) return;
 
     setSubmitState("submitting");
     setSubmitError(null);
-
+    setPersistenceWarning(null);
+    const contract = selectedContract ?? DEFAULT_CONTRACT;
     const observations = INDICATOR_FIELDS.reduce((acc, f) => {
       if (indicators[f.key].observation.trim()) acc[f.key] = indicators[f.key].observation.trim();
       return acc;
     }, {} as Record<string, string>);
 
     try {
-      await api.submitForm6({
-        contractId: selectedContract.id,
-        periodeDebut,
-        periodeFin,
-        heuresTravaillees: parseNumberField("heuresTravaillees", false) as number,
-        accidentsAvecArret: parseNumberField("accidentsAvecArret", false) as number,
-        accidentsSansArret: parseNumberField("accidentsSansArret", false) as number,
-        tauxActionsAccident: parseNumberField("tauxActionsAccident", true),
-        nbSpa: parseNumberField("nbSpa", true),
-        nbSor: parseNumberField("nbSor", false) as number,
-        tauxActionsSor: parseNumberField("tauxActionsSor", true),
-        tauxActionsEvaluations: parseNumberField("tauxActionsEvaluations", true),
-        observations,
-        signatureImageUrl: signatureDataUrl,
-      });
-
       const doc = generateFormulaire6Pdf({
-        contrat: {
-          numeroContrat: selectedContract.numeroContrat,
-          libelle: selectedContract.libelle,
-          chefDeProjet: selectedContract.chefDeProjet,
-          entreprise: selectedContract.entreprise,
-          dureeTravaux: selectedContract.dureeTravaux,
-          frequenceSuivi: selectedContract.frequenceSuivi,
-        },
+        contrat: contract,
         periodeDebut,
         periodeFin,
         indicateurs: {
@@ -182,13 +171,38 @@ export default function Formulaire6Page() {
         },
         signatureDataUrl: signatureDataUrl ?? "",
       });
-      doc.save(`Formulaire-n6-${selectedContract.numeroContrat}-${periodeDebut}.pdf`);
-
+      doc.save(`Formulaire-n6-${contract.numeroContrat}-${periodeDebut}.pdf`);
       setSubmitState("success");
+    } catch {
+      setSubmitError("Échec de la génération du PDF.");
+      setSubmitState("error");
+      return;
+    }
+
+    if (!selectedContract) {
+      setPersistenceWarning("Aucun contrat enregistré : le PDF utilise les informations contractuelles fournies.");
+      return;
+    }
+
+    try {
+      await api.submitForm6({
+        contractId: selectedContract.id,
+        periodeDebut,
+        periodeFin,
+        heuresTravaillees: parseNumberField("heuresTravaillees", false) as number,
+        accidentsAvecArret: parseNumberField("accidentsAvecArret", false) as number,
+        accidentsSansArret: parseNumberField("accidentsSansArret", false) as number,
+        tauxActionsAccident: parseNumberField("tauxActionsAccident", true),
+        nbSpa: parseNumberField("nbSpa", true),
+        nbSor: parseNumberField("nbSor", false) as number,
+        tauxActionsSor: parseNumberField("tauxActionsSor", true),
+        tauxActionsEvaluations: parseNumberField("tauxActionsEvaluations", true),
+        observations,
+        signatureImageUrl: signatureDataUrl,
+      });
     } catch (err) {
       const apiErr = err instanceof ApiError ? err : null;
-      setSubmitError(apiErr?.userMessage ?? "Échec de l'envoi du formulaire.");
-      setSubmitState("error");
+      setPersistenceWarning(apiErr?.userMessage ?? "PDF téléchargé, mais enregistrement impossible.");
     }
   }
 
@@ -196,11 +210,9 @@ export default function Formulaire6Page() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-center">
         <CheckCircle2 className="h-10 w-10 text-ok" />
-        <p className="mt-3 text-[15px] font-semibold text-ink">Formulaire envoyé</p>
-        <p className="mt-1 max-w-sm text-[13px] text-ink2">
-          Le rapport a été enregistré et le PDF a été téléchargé. Vous pouvez fermer cette page ou en soumettre un
-          nouveau.
-        </p>
+        <p className="mt-3 text-[15px] font-semibold text-ink">PDF généré</p>
+        <p className="mt-1 max-w-sm text-[13px] text-ink2">Le PDF a été téléchargé.</p>
+        {persistenceWarning && <p className="mt-2 max-w-sm text-[12px] text-ink3">{persistenceWarning}</p>}
         <Button className="mt-5" variant="secondary" onClick={() => window.location.reload()}>
           Soumettre un nouveau rapport
         </Button>
@@ -253,37 +265,34 @@ export default function Formulaire6Page() {
                 </select>
               </Field>
             ) : contracts.length === 0 ? (
-              <p className="text-[13px] text-ink2">
-                Aucun contrat n'est encore enregistré. Contactez l'administrateur pour qu'il en crée un avant de
-                soumettre ce formulaire.
-              </p>
+              <p className="text-[13px] text-ink2">{loadError ?? "Aucun contrat enregistré. Les informations fournies seront utilisées dans le PDF."}</p>
             ) : null}
 
-            {selectedContract && (
+            {(selectedContract || contracts.length === 0) && (
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
                 <div>
                   <dt className="text-ink3">Contrat N°</dt>
-                  <dd className="text-ink">{selectedContract.numeroContrat}</dd>
+                  <dd className="text-ink">{(selectedContract ?? DEFAULT_CONTRACT).numeroContrat}</dd>
                 </div>
                 <div>
                   <dt className="text-ink3">Entreprise</dt>
-                  <dd className="text-ink">{selectedContract.entreprise}</dd>
+                  <dd className="text-ink">{(selectedContract ?? DEFAULT_CONTRACT).entreprise}</dd>
                 </div>
                 <div className="col-span-2">
                   <dt className="text-ink3">Libellé</dt>
-                  <dd className="text-ink">{selectedContract.libelle}</dd>
+                  <dd className="text-ink">{(selectedContract ?? DEFAULT_CONTRACT).libelle}</dd>
                 </div>
                 <div>
                   <dt className="text-ink3">Chef de projet</dt>
-                  <dd className="text-ink">{selectedContract.chefDeProjet}</dd>
+                  <dd className="text-ink">{(selectedContract ?? DEFAULT_CONTRACT).chefDeProjet}</dd>
                 </div>
                 <div>
                   <dt className="text-ink3">Durée des travaux</dt>
-                  <dd className="text-ink">{selectedContract.dureeTravaux}</dd>
+                  <dd className="text-ink">{(selectedContract ?? DEFAULT_CONTRACT).dureeTravaux}</dd>
                 </div>
                 <div>
                   <dt className="text-ink3">Fréquence de suivi</dt>
-                  <dd className="text-ink">{selectedContract.frequenceSuivi}</dd>
+                  <dd className="text-ink">{(selectedContract ?? DEFAULT_CONTRACT).frequenceSuivi}</dd>
                 </div>
               </dl>
             )}
@@ -350,10 +359,10 @@ export default function Formulaire6Page() {
             type="submit"
             variant="primary"
             className="w-full"
-            disabled={submitState === "submitting" || contracts.length === 0}
+            disabled={submitState === "submitting"}
           >
             <FileDown className="h-4 w-4" />
-            {submitState === "submitting" ? "Envoi en cours…" : "Générer le PDF et envoyer"}
+            {submitState === "submitting" ? "Génération…" : "Générer le PDF"}
           </Button>
         </form>
       )}

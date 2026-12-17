@@ -22,11 +22,10 @@ import Settings from "./pages/Settings";
 /**
  * Deux zones distinctes :
  *
- * 1. Publique — `/` et `/formulaire-n6` : aucune authentification, aucun
+ * 1. Publique — `/formulaire-n6` : aucune authentification, aucun
  *    AppProvider (pas besoin du dataset admin complet pour saisir et
  *    imprimer le Formulaire n°6).
- * 2. Admin — tout ce qui était avant sur `/` vit maintenant sous `/admin/*`,
- *    protégé par `RequireAuth` (session Supabase), puis par l'AppShell /
+ * 2. Admin — `/` redirige vers `/admin/*`, protégé par `RequireAuth`, puis par l'AppShell /
  *    AppProvider existants, inchangés.
  *
  * `/admin/login` est en dehors de `RequireAuth` (sinon boucle de redirection).
@@ -36,7 +35,7 @@ export default function App() {
     <AuthProvider>
       <Routes>
         {/* --- Zone publique --- */}
-        <Route path="/" element={<Formulaire6Page />} />
+        <Route path="/" element={<Navigate to="/admin" replace />} />
         <Route path="/formulaire-n6" element={<Formulaire6Page />} />
 
         {/* --- Connexion admin --- */}

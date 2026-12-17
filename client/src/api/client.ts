@@ -18,6 +18,7 @@ import type { AppUser } from "../types";
  */
 
 const BASE = ((import.meta.env?.VITE_API_URL as string | undefined) ?? "/api").replace(/\/+$/, "");
+export const ADMIN_SESSION_STORAGE_KEY = "sor-admin-session";
 
 export type ApiErrorCode =
   | "NETWORK_ERROR"
@@ -78,6 +79,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: {
         Accept: "application/json",
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(typeof sessionStorage !== "undefined" && sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY)
+          ? { Authorization: `Bearer ${sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY)}` }
+          : {}),
         ...(init?.headers ?? {}),
       },
     });
@@ -218,6 +222,9 @@ export interface AssessmentSavePayload {
 const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) });
 
 export const api = {
+  adminLogin: (pin: string) => request<{ token: string }>("/auth/login", { method: "POST", ...json({ pin }) }),
+  adminSession: () => request<{ authenticated: boolean }>("/auth/session"),
+  adminLogout: () => request<{ authenticated: boolean }>("/auth/logout", { method: "POST" }),
   bootstrap: () => request<BootstrapPayload>("/bootstrap"),
 
   createSor: (input: SorCreateInput) => request<SorObservation>("/sors", { method: "POST", ...json(input) }),

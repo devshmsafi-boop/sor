@@ -1,6 +1,8 @@
 import { Router } from "express";
 import type { NextFunction, Request, Response } from "express";
 import { healthRouter } from "./health";
+import { authRouter } from "./auth";
+import { requireAdmin } from "../lib/adminAuth";
 import { employeesRouter } from "./employees";
 import { kpisRouter } from "./kpis";
 import { sorsRouter } from "./sors";
@@ -23,6 +25,14 @@ export const apiRouter = Router();
  * contrôle, aucune requête réseau, aucune écriture partielle. Couvre POST,
  * PATCH, PUT, DELETE et tout verbe ajouté ultérieurement.
  */
+apiRouter.use("/auth", authRouter);
+apiRouter.use("/health", healthRouter);
+apiRouter.use((req, res, next) => {
+  if ((req.method === "GET" && req.path === "/contracts") || (req.method === "POST" && req.path === "/form6")) {
+    return next();
+  }
+  return requireAdmin(req, res, next);
+});
 apiRouter.use((req, _res, next) => {
   try {
     assertWritesAllowed(req.method);
@@ -31,8 +41,6 @@ apiRouter.use((req, _res, next) => {
   }
   return next();
 });
-
-apiRouter.use("/health", healthRouter);
 apiRouter.use("/bootstrap", bootstrapRouter);
 apiRouter.use("/employees", employeesRouter);
 apiRouter.use("/kpis", kpisRouter);

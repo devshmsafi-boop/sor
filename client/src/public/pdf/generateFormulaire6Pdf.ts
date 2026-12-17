@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import ocpLogoDataUrl from "./ocp-logo.png?inline";
 
 /**
  * Reproduction fidèle de `Formulaire_N_6_SVN_MP1_11_2026.pdf` (Annexe
@@ -62,67 +63,49 @@ function formatDateFr(isoDate: string): string {
   return `${d}/${m}/${y}`;
 }
 
-/** Dessine le placeholder du logo OCP : un carré vert + "OCP" en lettres dorées.
- *  À remplacer par le vrai logo (asset PNG/SVG fourni par l'administration)
- *  via `doc.addImage(...)` — voir le commentaire dans `drawHeader`. */
-function drawOcpLogoPlaceholder(doc: jsPDF, x: number, y: number, size: number) {
-  doc.setFillColor(BRAND_GREEN);
-  doc.roundedRect(x, y, size, size, 1.5, 1.5, "F");
-  doc.setTextColor("#f7d574");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(size * 2.6);
-  doc.text("OCP", x + size / 2, y + size / 2 + size * 0.09, { align: "center", baseline: "middle" });
-}
-
 function drawHeader(doc: jsPDF, pageLabel: string) {
   const top = MARGIN;
-  const logoSize = 16;
+  const headerH = 29;
+  const logoW = 38;
+  const metaW = 40;
+  const titleX = MARGIN + logoW;
+  const titleW = CONTENT_WIDTH - logoW - metaW;
+  const metaX = titleX + titleW;
 
-  // 1) Logo (gauche). Remplacer par :
-  //    doc.addImage(logoBase64, "PNG", MARGIN, top, logoSize, logoSize);
-  // si un asset officiel est fourni par l'administration.
-  drawOcpLogoPlaceholder(doc, MARGIN, top, logoSize);
+  doc.setDrawColor(LINE);
+  doc.setLineWidth(0.2);
+  doc.rect(MARGIN, top, logoW, headerH);
+  doc.rect(titleX, top, titleW, headerH);
+  doc.rect(metaX, top, metaW, headerH);
+  doc.addImage(ocpLogoDataUrl, "PNG", MARGIN + 2, top + 2, logoW - 4, headerH - 4);
 
-  // 2) Titre central
   doc.setTextColor(INK);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
-  doc.text("Annexe S", PAGE_WIDTH / 2, top + 5, { align: "center" });
+  doc.text("Annexe S", titleX + titleW / 2, top + 5.5, { align: "center" });
   doc.setFontSize(9.5);
   doc.setFont("helvetica", "normal");
-  doc.text("Exigences Hygiène, Sécurité et Environnement", PAGE_WIDTH / 2, top + 10.5, { align: "center" });
-  doc.text("de OCP vis-à-vis de ses contractants", PAGE_WIDTH / 2, top + 14.5, { align: "center" });
+  doc.text("Exigences Hygiène, Sécurité et Environnement", titleX + titleW / 2, top + 11, { align: "center" });
+  doc.text("de OCP vis-à-vis de ses contractants", titleX + titleW / 2, top + 15, { align: "center" });
   doc.setFont("helvetica", "bold");
-  doc.text("Formulaire n°6 : Reporting des principaux indicateurs HSE", PAGE_WIDTH / 2, top + 19.5, {
+  doc.setFontSize(9);
+  doc.text("Formulaire n°6 : Reporting des principaux indicateurs HSE", titleX + titleW / 2, top + 23, {
     align: "center",
-    maxWidth: 110,
+    maxWidth: titleW - 3,
   });
 
-  // 3) Bloc méta (droite) — reprend les 4 lignes de la case du PDF de référence.
-  const metaX = PAGE_WIDTH - MARGIN - 40;
-  const metaW = 40;
-  const metaRows: [string, string][] = [
-    ["Annexe S-HSE-27", ""],
-    ["Edition :", "2.1"],
-    ["Date d'émission", "27/07/2018"],
-    ["Page", pageLabel],
-  ];
-  let metaY = top;
-  const metaRowH = 5.6;
-  doc.setDrawColor(LINE);
-  doc.setLineWidth(0.2);
-  doc.rect(metaX, metaY, metaW, metaRowH * metaRows.length);
+  const metaRows = ["Annexe S-HSE-27", "Edition : 2.1", "Date d'émission 27/07/2018", `Page ${pageLabel}`];
+  const metaRowH = headerH / metaRows.length;
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  metaRows.forEach(([label, value], i) => {
-    const rowY = metaY + i * metaRowH;
+  doc.setTextColor(INK_SOFT);
+  metaRows.forEach((text, i) => {
+    const rowY = top + i * metaRowH;
     if (i > 0) doc.line(metaX, rowY, metaX + metaW, rowY);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(INK_SOFT);
-    const text = value ? `${label} ${value}` : label;
-    doc.text(text, metaX + metaW / 2, rowY + metaRowH / 2 + 1, { align: "center" });
+    doc.text(text, metaX + metaW / 2, rowY + metaRowH / 2 + 1, { align: "center", maxWidth: metaW - 2 });
   });
 
-  return top + 26;
+  return top + headerH + 2;
 }
 
 /** Tableau méta 2 colonnes (libellé / valeur), largeur pleine page. */
@@ -237,15 +220,13 @@ function drawSignatureBlock(doc: jsPDF, y: number, signatureDataUrl: string): vo
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(INK);
-  doc.text("Visa représentant du contractant", MARGIN, y + 6);
+  doc.text("Visa représentant du contractant", PAGE_WIDTH / 2, y + 6, { align: "center" });
 
-  const sigW = 55;
-  const sigH = 24;
-  doc.setDrawColor(LINE);
-  doc.rect(MARGIN, y + 9, sigW, sigH);
+  const sigW = 20;
+  const sigH = 14;
   if (signatureDataUrl) {
     try {
-      doc.addImage(signatureDataUrl, "PNG", MARGIN + 1, y + 10, sigW - 2, sigH - 2, undefined, "FAST");
+      doc.addImage(signatureDataUrl, "PNG", MARGIN + 18, y + 9, sigW, sigH, undefined, "FAST");
     } catch {
       // Une signature corrompue ne doit jamais faire échouer la génération
       // du PDF : le cadre vide reste visible, l'erreur est silencieuse ici
@@ -263,16 +244,16 @@ export function generateFormulaire6Pdf(data: Formulaire6PdfData): jsPDF {
 
   let y = drawHeader(doc, data.pageLabel ?? "");
 
-  doc.setFont("helvetica", "italic");
-  doc.setFontSize(8);
-  doc.setTextColor(INK_SOFT);
-  const instruction = doc.splitTextToSize(
-    "Ce formulaire doit être renseigné par le contractant et transmis au chef de projet en respectant la fréquence suivante : " +
-      "Hebdomadaire si la durée du contrat < 3 mois ; Mensuelle si la durée du contrat > 3 mois.",
-    CONTENT_WIDTH
-  );
+  doc.setFont("helvetica", "bolditalic");
+  doc.setFontSize(8.5);
+  doc.setTextColor(INK);
+  const instruction = [
+    "Ce formulaire doit être renseigné par le contractant et transmis au chef de projet en respectant la fréquence suivante :",
+    "• Hebdomadaire si la durée du contrat < 3 mois",
+    "• Mensuelle si la durée du contrat > 3 mois",
+  ].flatMap((line) => doc.splitTextToSize(line, CONTENT_WIDTH));
   doc.text(instruction, MARGIN, y);
-  y += instruction.length * 3.6 + 3;
+  y += instruction.length * 3.7 + 4;
 
   y = drawContractTable(doc, y, data.contrat) + 4;
   y = drawPeriodBlock(doc, y, data.periodeDebut, data.periodeFin) + 2;

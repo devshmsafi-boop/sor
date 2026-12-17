@@ -1,77 +1,63 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { isSupabaseConfigured, supabase } from "./supabaseClient";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ADMIN_SESSION_STORAGE_KEY, api, ApiError } from "../api/client";
 
-export type AuthStatus = "loading" | "authenticated" | "anonymous" | "not_configured";
+export type AuthStatus = "loading" | "authenticated" | "anonymous";
 
 interface AuthContextValue {
-  /** `loading` tant que Supabase n'a pas répondu, puis l'un des trois états stables. */
   status: AuthStatus;
-  user: User | null;
-  session: Session | null;
-  /** Message d'erreur de la dernière tentative de connexion (null sinon). */
   authError: string | null;
-  signIn: (email: string, password: string) => Promise<boolean>;
+  signIn: (pin: string) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [status, setStatus] = useState<AuthStatus>(isSupabaseConfigured ? "loading" : "not_configured");
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<AuthStatus>("loading");
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!supabase) {
-      setStatus("not_configured");
+    const token = sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+    if (!token) {
+      setStatus("anonymous");
       return;
     }
-
     let active = true;
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setSession(data.session ?? null);
-      setStatus(data.session ? "authenticated" : "anonymous");
-    });
-
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return;
-      setSession(nextSession ?? null);
-      setStatus(nextSession ? "authenticated" : "anonymous");
-    });
-
+    api.adminSession().then(
+      () => active && setStatus("authenticated"),
+      () => {
+        sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+        if (active) setStatus("anonymous");
+      }
+    );
     return () => {
       active = false;
-      subscription.subscription.unsubscribe();
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    if (!supabase) {
-      setAuthError("Authentification non configurée sur ce déploiement.");
-      return false;
-    }
+  const signIn = useCallback(async (pin: string) => {
     setAuthError(null);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setAuthError(error.message);
+    try {
+      const { token } = await api.adminLogin(pin);
+      sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, token);
+      setStatus("authenticated");
+      return true;
+    } catch (error) {
+      setAuthError(error instanceof ApiError ? error.userMessage : "Connexion impossible.");
       return false;
     }
-    return true;
   }, []);
 
   const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
+    try {
+      await api.adminLogout();
+    } finally {
+      sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      setStatus("anonymous");
+    }
   }, []);
 
-  const value = useMemo<AuthContextValue>(
-    () => ({ status, user: session?.user ?? null, session, authError, signIn, signOut }),
-    [status, session, authError, signIn, signOut]
-  );
-
+  const value = useMemo(() => ({ status, authError, signIn, signOut }), [status, authError, signIn, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
