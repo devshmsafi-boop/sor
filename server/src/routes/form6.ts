@@ -4,8 +4,26 @@ import { asyncHandler, created, fail, ok } from "../lib/http";
 import { createForm6Submission } from "../repositories/write";
 import { loadForm6SubmissionById, loadForm6Submissions } from "../repositories/read";
 import { dbFrom } from "./_db";
+import { uploadForm6Pdf } from "../services/pdfStorage";
 
 export const form6Router = Router();
+const pdfUploadSchema = z.object({
+  periodeDebut: z.string().date(),
+  pdfBase64: z.string().max(7_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+});
+const pdfUploadWindows = new Map<string, { count: number; resetAt: number }>();
+
+function allowPdfUpload(ip: string): boolean {
+  const now = Date.now();
+  const current = pdfUploadWindows.get(ip);
+  if (current && current.resetAt > now) {
+    if (current.count >= 10) return false;
+    current.count += 1;
+  } else {
+    pdfUploadWindows.set(ip, { count: 1, resetAt: now + 60 * 60 * 1000 });
+  }
+  return true;
+}
 
 /**
  * Miroir du tableau d'indicateurs de l'Annexe S-HSE-27 (Formulaire n°6) :
@@ -65,6 +83,26 @@ form6Router.get(
  * lecture seule (`DB_READ_ONLY`) est actif, la requête est refusée avant
  * d'atteindre ce handler (middleware global de `routes/index.ts`).
  */
+form6Router.post(
+  "/pdf",
+  asyncHandler(async (req, res) => {
+    const parsed = pdfUploadSchema.safeParse(req.body);
+    if (!parsed.success) return fail(res, 422, "VALIDATION_ERROR", "Fichier PDF invalide.");
+    const pdf = Buffer.from(parsed.data.pdfBase64, "base64");
+    if (pdf.length > 5 * 1024 * 1024 || pdf.toString("base64") !== parsed.data.pdfBase64 || pdf.subarray(0, 5).toString() !== "%PDF-") {
+      return fail(res, 422, "VALIDATION_ERROR", "Le fichier doit être un PDF de 5 Mo maximum.");
+    }
+    if (!allowPdfUpload(req.ip ?? "unknown")) return fail(res, 429, "UPLOAD_RATE_LIMIT", "Limite d'archivage atteinte. Réessayez plus tard.");
+    try {
+      const objectPath = await uploadForm6Pdf(pdf, parsed.data.periodeDebut);
+      return created(res, { objectPath });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Échec de l'archivage du PDF.";
+      return fail(res, 502, "PDF_STORAGE_ERROR", message);
+    }
+  })
+);
+
 form6Router.post(
   "/",
   asyncHandler(async (req, res) => {

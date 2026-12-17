@@ -28,12 +28,16 @@ export const apiRouter = Router();
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/health", healthRouter);
 apiRouter.use((req, res, next) => {
-  if ((req.method === "GET" && req.path === "/contracts") || (req.method === "POST" && req.path === "/form6")) {
+  if (
+    (req.method === "GET" && req.path === "/contracts") ||
+    (req.method === "POST" && (req.path === "/form6" || req.path === "/form6/pdf"))
+  ) {
     return next();
   }
   return requireAdmin(req, res, next);
 });
 apiRouter.use((req, _res, next) => {
+  if (req.method === "POST" && req.path === "/form6/pdf") return next();
   try {
     assertWritesAllowed(req.method);
   } catch (err) {

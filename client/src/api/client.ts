@@ -250,6 +250,8 @@ export const api = {
   // `contracts` (voir `supabase/migrations/0002_formulaire6.sql`).
   listContracts: () => request<ContractDTO[]>("/contracts"),
   getContract: (id: string) => request<ContractDTO>(`/contracts/${id}`),
+  uploadForm6Pdf: (input: { periodeDebut: string; pdfBase64: string }) =>
+    request<{ objectPath: string }>("/form6/pdf", { method: "POST", ...json(input) }),
   submitForm6: (input: Form6SubmissionInput) =>
     request<Form6SubmissionDTO>("/form6", { method: "POST", ...json(input) }),
   listForm6Submissions: () => request<Form6SubmissionDTO[]>("/form6"),

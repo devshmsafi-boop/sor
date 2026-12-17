@@ -72,7 +72,7 @@ export default function Formulaire6Page() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [persistenceWarning, setPersistenceWarning] = useState<string | null>(null);
+  const [storagePath, setStoragePath] = useState<string | null>(null);
 
   // Le bloc contrat (Contrat N° / Libellé / Chef de projet / Entreprise /
   // Durée / Fréquence) est toujours chargé depuis la base, jamais saisi à
@@ -144,12 +144,8 @@ export default function Formulaire6Page() {
 
     setSubmitState("submitting");
     setSubmitError(null);
-    setPersistenceWarning(null);
+    setStoragePath(null);
     const contract = selectedContract ?? DEFAULT_CONTRACT;
-    const observations = INDICATOR_FIELDS.reduce((acc, f) => {
-      if (indicators[f.key].observation.trim()) acc[f.key] = indicators[f.key].observation.trim();
-      return acc;
-    }, {} as Record<string, string>);
 
     try {
       const doc = generateFormulaire6Pdf({
@@ -171,48 +167,29 @@ export default function Formulaire6Page() {
         },
         signatureDataUrl: signatureDataUrl ?? "",
       });
+      const dataUrl = doc.output("datauristring");
+      const pdfBase64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
       doc.save(`Formulaire-n6-${contract.numeroContrat}-${periodeDebut}.pdf`);
+      const { objectPath } = await api.uploadForm6Pdf({ periodeDebut, pdfBase64 });
+      setStoragePath(objectPath);
       setSubmitState("success");
-    } catch {
-      setSubmitError("Échec de la génération du PDF.");
+    } catch (err) {
+      const apiErr = err instanceof ApiError ? err : null;
+      setSubmitError(apiErr ? `PDF généré mais non archivé : ${apiErr.userMessage}` : "Échec de la génération du PDF.");
       setSubmitState("error");
       return;
     }
 
-    if (!selectedContract) {
-      setPersistenceWarning("Aucun contrat enregistré : le PDF utilise les informations contractuelles fournies.");
-      return;
-    }
-
-    try {
-      await api.submitForm6({
-        contractId: selectedContract.id,
-        periodeDebut,
-        periodeFin,
-        heuresTravaillees: parseNumberField("heuresTravaillees", false) as number,
-        accidentsAvecArret: parseNumberField("accidentsAvecArret", false) as number,
-        accidentsSansArret: parseNumberField("accidentsSansArret", false) as number,
-        tauxActionsAccident: parseNumberField("tauxActionsAccident", true),
-        nbSpa: parseNumberField("nbSpa", true),
-        nbSor: parseNumberField("nbSor", false) as number,
-        tauxActionsSor: parseNumberField("tauxActionsSor", true),
-        tauxActionsEvaluations: parseNumberField("tauxActionsEvaluations", true),
-        observations,
-        signatureImageUrl: signatureDataUrl,
-      });
-    } catch (err) {
-      const apiErr = err instanceof ApiError ? err : null;
-      setPersistenceWarning(apiErr?.userMessage ?? "PDF téléchargé, mais enregistrement impossible.");
-    }
   }
 
   if (submitState === "success") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-center">
         <CheckCircle2 className="h-10 w-10 text-ok" />
-        <p className="mt-3 text-[15px] font-semibold text-ink">PDF généré</p>
-        <p className="mt-1 max-w-sm text-[13px] text-ink2">Le PDF a été téléchargé.</p>
-        {persistenceWarning && <p className="mt-2 max-w-sm text-[12px] text-ink3">{persistenceWarning}</p>}
+        <p className="mt-3 text-[15px] font-semibold text-ink">{storagePath ? "PDF généré et archivé" : "PDF généré"}</p>
+        <p className="mt-1 max-w-sm text-[13px] text-ink2">
+          {storagePath ? `Téléchargé et enregistré dans le bucket PDF (${storagePath}).` : "Le PDF a été téléchargé."}
+        </p>
         <Button className="mt-5" variant="secondary" onClick={() => window.location.reload()}>
           Soumettre un nouveau rapport
         </Button>
