@@ -1,5 +1,4 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
 import LoginPage from "./auth/LoginPage";
 import Formulaire6Page from "./public/Formulaire6Page";
@@ -32,8 +31,7 @@ import Settings from "./pages/Settings";
  */
 export default function App() {
   return (
-    <AuthProvider>
-      <Routes>
+    <Routes>
         {/* --- Zone publique --- */}
         <Route path="/" element={<Navigate to="/admin" replace />} />
         <Route path="/formulaire-n6" element={<Formulaire6Page />} />
@@ -54,8 +52,7 @@ export default function App() {
         />
 
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AuthProvider>
+    </Routes>
   );
 }
 
