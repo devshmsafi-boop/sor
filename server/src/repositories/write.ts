@@ -5,17 +5,15 @@ import type {
   ActionRow,
   AssessmentRow,
   AssessmentScoreRow,
-  Form6SubmissionRow,
   SorRow,
   TrainingAttendanceRow,
   TrainingRow,
 } from "../db/schema";
-import { mapAction, mapForm6Submission, mapSor } from "../domain/map";
+import { mapAction, mapSor } from "../domain/map";
 import {
   contractExists,
   loadActionById,
   loadAssessmentById,
-  loadForm6SubmissionRowById,
   loadSorById,
   loadTrainingById,
   teamExists,
@@ -417,13 +415,13 @@ export interface Form6SubmissionInput {
  * `supabase/migrations/0002_formulaire6.sql`. Le serveur n'élève aucun
  * privilège de son côté.
  */
-export async function createForm6Submission(db: PostgrestClient, input: Form6SubmissionInput) {
+export async function createForm6Submission(db: PostgrestClient, input: Form6SubmissionInput): Promise<void> {
   if (!(await contractExists(db, input.contractId))) {
     throw new DbError("DB_CONSTRAINT_VIOLATION", "Le contrat référencé n'existe pas dans la base.", 422, {
       code: "UNKNOWN_CONTRACT",
     });
   }
-  const rows = await db.insert<Form6SubmissionRow>(TABLE.form6Submissions, {
+  await db.insertMinimal(TABLE.form6Submissions, {
     contract_id: input.contractId,
     periode_debut: input.periodeDebut,
     periode_fin: input.periodeFin,
@@ -439,11 +437,4 @@ export async function createForm6Submission(db: PostgrestClient, input: Form6Sub
     signature_image_url: input.signatureImageUrl || null,
     pdf_url: input.pdfUrl || null,
   });
-  const row = rows[0];
-  if (!row) {
-    throw new DbError("DB_UPSTREAM_ERROR", "La base n'a retourné aucune ligne après insertion.", 502);
-  }
-  const stored = await loadForm6SubmissionRowById(db, row.id);
-  if (!stored) throw new DbError("DB_UPSTREAM_ERROR", "Soumission introuvable après insertion.", 502);
-  return mapForm6Submission(stored);
 }

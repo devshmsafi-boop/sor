@@ -118,7 +118,9 @@ export default function Formulaire6Page() {
 
   function validate(): Record<string, string> {
     const errors: Record<string, string> = {};
-    if (contracts.length > 1 && !contractId) errors.contractId = "Sélectionnez le contrat concerné.";
+    if (!contractId) errors.contractId = contracts.length > 1
+      ? "Sélectionnez le contrat concerné."
+      : "Aucun contrat valide n'est disponible pour enregistrer cette soumission.";
     if (!periodeDebut) errors.periodeDebut = "Date de début requise.";
     if (!periodeFin) errors.periodeFin = "Date de fin requise.";
     if (periodeDebut && periodeFin && periodeFin < periodeDebut) {
@@ -147,6 +149,7 @@ export default function Formulaire6Page() {
     setStoragePath(null);
     const contract = selectedContract ?? DEFAULT_CONTRACT;
 
+    let objectPath: string | null = null;
     try {
       const doc = generateFormulaire6Pdf({
         contrat: contract,
@@ -170,12 +173,35 @@ export default function Formulaire6Page() {
       const dataUrl = doc.output("datauristring");
       const pdfBase64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
       doc.save(`Formulaire-n6-${contract.numeroContrat}-${periodeDebut}.pdf`);
-      const { objectPath } = await api.uploadForm6Pdf({ periodeDebut, pdfBase64 });
+      const archived = await api.uploadForm6Pdf({ periodeDebut, pdfBase64 });
+      objectPath = archived.objectPath;
       setStoragePath(objectPath);
+      await api.submitForm6({
+        contractId,
+        periodeDebut,
+        periodeFin,
+        heuresTravaillees: parseNumberField("heuresTravaillees", false)!,
+        accidentsAvecArret: parseNumberField("accidentsAvecArret", false)!,
+        accidentsSansArret: parseNumberField("accidentsSansArret", false)!,
+        tauxActionsAccident: parseNumberField("tauxActionsAccident", true),
+        nbSpa: parseNumberField("nbSpa", true),
+        nbSor: parseNumberField("nbSor", false)!,
+        tauxActionsSor: parseNumberField("tauxActionsSor", true),
+        tauxActionsEvaluations: parseNumberField("tauxActionsEvaluations", true),
+        observations: Object.fromEntries(INDICATOR_FIELDS.map((field) => [field.key, indicators[field.key].observation])),
+        signatureImageUrl: signatureDataUrl,
+        pdfUrl: objectPath,
+      });
       setSubmitState("success");
     } catch (err) {
       const apiErr = err instanceof ApiError ? err : null;
-      setSubmitError(apiErr ? `PDF généré mais non archivé : ${apiErr.userMessage}` : "Échec de la génération du PDF.");
+      setSubmitError(
+        apiErr
+          ? objectPath
+            ? `PDF archivé, mais rapport non enregistré : ${apiErr.userMessage}`
+            : `PDF généré mais non archivé : ${apiErr.userMessage}`
+          : "Échec de la génération du PDF."
+      );
       setSubmitState("error");
       return;
     }
@@ -186,9 +212,9 @@ export default function Formulaire6Page() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-center">
         <CheckCircle2 className="h-10 w-10 text-ok" />
-        <p className="mt-3 text-[15px] font-semibold text-ink">{storagePath ? "PDF généré et archivé" : "PDF généré"}</p>
+        <p className="mt-3 text-[15px] font-semibold text-ink">PDF généré, archivé et enregistré</p>
         <p className="mt-1 max-w-sm text-[13px] text-ink2">
-          {storagePath ? `Téléchargé et enregistré dans le bucket PDF (${storagePath}).` : "Le PDF a été téléchargé."}
+          Téléchargé, archivé dans le bucket PDF ({storagePath}) et enregistré dans form6_submissions.
         </p>
         <Button className="mt-5" variant="secondary" onClick={() => window.location.reload()}>
           Soumettre un nouveau rapport
@@ -242,7 +268,9 @@ export default function Formulaire6Page() {
                 </select>
               </Field>
             ) : contracts.length === 0 ? (
-              <p className="text-[13px] text-ink2">{loadError ?? "Aucun contrat enregistré. Les informations fournies seront utilisées dans le PDF."}</p>
+              <p className={`text-[13px] ${fieldErrors.contractId ? "text-bad" : "text-ink2"}`}>
+                {fieldErrors.contractId ?? loadError ?? "Aucun contrat enregistré."}
+              </p>
             ) : null}
 
             {(selectedContract || contracts.length === 0) && (

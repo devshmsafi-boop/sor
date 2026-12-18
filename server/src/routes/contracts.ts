@@ -6,7 +6,7 @@ import { TABLE } from "../db/schema";
 import type { ContractRow } from "../db/schema";
 import { mapContract } from "../domain/map";
 import { DbError } from "../db/errors";
-import { dbFrom } from "./_db";
+import { dbFrom, dbPublicFrom } from "./_db";
 
 export const contractsRouter = Router();
 
@@ -30,8 +30,8 @@ const contractInputSchema = z.object({
 
 contractsRouter.get(
   "/",
-  asyncHandler(async (req, res) => {
-    const contracts = await loadContracts(dbFrom(req));
+  asyncHandler(async (_req, res) => {
+    const contracts = await loadContracts(dbPublicFrom());
     return ok(res, contracts, { count: contracts.length });
   })
 );

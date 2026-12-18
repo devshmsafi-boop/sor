@@ -197,6 +197,7 @@ export interface Form6SubmissionInput {
   tauxActionsEvaluations: number | null;
   observations: Record<string, string>;
   signatureImageUrl: string | null;
+  pdfUrl?: string | null;
 }
 
 export interface Form6SubmissionDTO extends Form6SubmissionInput {
@@ -255,7 +256,7 @@ export const api = {
   uploadForm6Pdf: (input: { periodeDebut: string; pdfBase64: string }) =>
     request<{ objectPath: string }>("/form6/pdf", { method: "POST", ...json(input) }, PDF_ARCHIVE_BASE),
   submitForm6: (input: Form6SubmissionInput) =>
-    request<Form6SubmissionDTO>("/form6", { method: "POST", ...json(input) }),
+    request<{ saved: boolean }>("/form6", { method: "POST", ...json(input) }),
   listForm6Submissions: () => request<Form6SubmissionDTO[]>("/form6"),
 };
 

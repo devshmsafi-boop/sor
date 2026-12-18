@@ -10,3 +10,7 @@ export function dbFrom(req: Request) {
   const adminAuthenticated = Boolean((req as Request & { adminAuthenticated?: boolean }).adminAuthenticated);
   return dbFor(userTokenFrom(req.headers.authorization), adminAuthenticated);
 }
+
+export function dbPublicFrom(allowForm6Insert = false) {
+  return dbFor(null, false, allowForm6Insert);
+}

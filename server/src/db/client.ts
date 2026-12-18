@@ -53,7 +53,8 @@ function buildQuery(opts: SelectOptions): string {
 export class PostgrestClient {
   constructor(
     private readonly userToken?: string | null,
-    private readonly adminAuthenticated = false
+    private readonly adminAuthenticated = false,
+    private readonly allowPublicForm6Insert = false
   ) {}
 
   private async request<T>(
@@ -63,9 +64,9 @@ export class PostgrestClient {
     body?: unknown,
     extraHeaders: Record<string, string> = {}
   ): Promise<T> {
-    // Premier contrôle de `request()` : avant la configuration, avant
-    // l'URL, avant fetch. Une écriture ne peut pas atteindre le réseau.
-    assertWritesAllowed(method);
+    const isPublicForm6Insert =
+      this.allowPublicForm6Insert && method === "POST" && table === "form6_submissions";
+    if (!isPublicForm6Insert) assertWritesAllowed(method);
     if (!isDbConfigured()) {
       throw new DbError(
         "DB_NOT_CONFIGURED",
@@ -129,6 +130,10 @@ export class PostgrestClient {
     return Array.isArray(result) ? result : [];
   }
 
+  async insertMinimal(table: string, row: Record<string, unknown>): Promise<void> {
+    await this.request<null>(table, "POST", "", row, { Prefer: "return=minimal" });
+  }
+
   async update<T>(table: string, filters: Filters, patch: Record<string, unknown>): Promise<T[]> {
     const result = await this.request<T[]>(table, "PATCH", buildQuery({ select: "*", filters }), patch, {
       Prefer: "return=representation",
@@ -164,8 +169,12 @@ export class PostgrestClient {
   }
 }
 
-export function dbFor(userToken?: string | null, adminAuthenticated = false): PostgrestClient {
-  return new PostgrestClient(userToken, adminAuthenticated);
+export function dbFor(
+  userToken?: string | null,
+  adminAuthenticated = false,
+  allowPublicForm6Insert = false
+): PostgrestClient {
+  return new PostgrestClient(userToken, adminAuthenticated, allowPublicForm6Insert);
 }
 
 /** Bearer token of the incoming request, if any (forwarded to PostgREST). */

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { asyncHandler, created, fail, ok } from "../lib/http";
 import { createForm6Submission } from "../repositories/write";
 import { loadForm6SubmissionById, loadForm6Submissions } from "../repositories/read";
-import { dbFrom } from "./_db";
+import { dbFrom, dbPublicFrom } from "./_db";
 import { uploadForm6Pdf } from "../services/pdfStorage";
 
 export const form6Router = Router();
@@ -47,7 +47,7 @@ const form6InputSchema = z.object({
   tauxActionsEvaluations: z.number().min(0).max(100).nullish(),
   observations: z.record(z.string(), z.string()).optional(),
   signatureImageUrl: z.string().min(1, "La signature est obligatoire.").nullish(),
-  pdfUrl: z.string().url().nullish(),
+  pdfUrl: z.string().startsWith("formulaire-n6/").max(300).nullish(),
 });
 
 /**
@@ -75,13 +75,8 @@ form6Router.get(
 );
 
 /**
- * Point d'entrée public : aucune authentification. `dbFrom(req)` transmet
- * l'en-tête `Authorization` s'il existe (il n'existe pas depuis la page
- * publique) ; sans JWT, le client PostgREST utilise la clé anon, et c'est la
- * policy RLS `insert to anon` de `form6_submissions` qui autorise
- * l'écriture — voir `supabase/migrations/0002_formulaire6.sql`. Si le mode
- * lecture seule (`DB_READ_ONLY`) est actif, la requête est refusée avant
- * d'atteindre ce handler (middleware global de `routes/index.ts`).
+ * Point d'entrée public : utilise toujours la clé anon et ne lit pas la ligne
+ * retournée, afin de respecter la policy RLS `insert to anon`.
  */
 form6Router.post(
   "/pdf",
@@ -116,7 +111,7 @@ form6Router.post(
         periodeFin: ["Doit être postérieure ou égale à la date de début."],
       });
     }
-    const record = await createForm6Submission(dbFrom(req), {
+    await createForm6Submission(dbPublicFrom(true), {
       contractId: input.contractId,
       periodeDebut: input.periodeDebut,
       periodeFin: input.periodeFin,
@@ -132,6 +127,6 @@ form6Router.post(
       signatureImageUrl: input.signatureImageUrl ?? null,
       pdfUrl: input.pdfUrl ?? null,
     });
-    return created(res, record);
+    return created(res, { saved: true });
   })
 );
