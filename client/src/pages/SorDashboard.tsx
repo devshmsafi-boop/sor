@@ -54,6 +54,7 @@ export default function SorDashboard() {
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<SorObservation | null>(null);
+  const [downloadingSorId, setDownloadingSorId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +83,21 @@ export default function SorDashboard() {
   const observers = useMemo(() => groupCount(sors, (sor) => sor.observerName), [sors]);
   const openCount = sors.filter((sor) => sor.status !== "Closed").length;
   const closedCount = sors.length - openCount;
+
+  async function openSorPdf(id: string) {
+    setDownloadingSorId(id);
+    const pdfWindow = window.open("about:blank", "_blank");
+    if (pdfWindow) pdfWindow.opener = null;
+    try {
+      const { signedUrl } = await api.getSorPdfUrl(id);
+      if (pdfWindow) pdfWindow.location.replace(signedUrl);
+      else window.location.assign(signedUrl);
+    } catch {
+      pdfWindow?.close();
+    } finally {
+      setDownloadingSorId(null);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -143,7 +159,7 @@ export default function SorDashboard() {
                   <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-4 py-3">SOR N°</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Observateur</th>
-                      <th className="px-4 py-3">Observation</th><th className="px-4 py-3">Cause</th><th className="px-4 py-3">Classe</th><th className="w-10 px-3 py-3" />
+                      <th className="px-4 py-3">Observation</th><th className="px-4 py-3">Cause</th><th className="px-4 py-3">Classe</th><th className="px-4 py-3">PDF</th><th className="w-10 px-3 py-3" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -161,10 +177,13 @@ export default function SorDashboard() {
                         <td className="max-w-[280px] px-4 py-3 text-slate-700"><span className="line-clamp-1">{sor.description}</span></td>
                         <td className="max-w-[180px] px-4 py-3 text-slate-600"><span className="line-clamp-1">{sor.rootCause || "—"}</span></td>
                         <td className="whitespace-nowrap px-4 py-3"><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">{sor.category}</span></td>
+                        <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
+                          {sor.pdfUrl ? <button type="button" disabled={downloadingSorId === sor.id} onClick={() => void openSorPdf(sor.id)} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1.5 text-[10px] font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">{downloadingSorId === sor.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />} PDF</button> : <span className="text-slate-400">—</span>}
+                        </td>
                         <td className="px-3 py-3 text-right text-slate-400"><ArrowRight className="inline h-4 w-4" /></td>
                       </tr>
                     ))}
-                    {!filtered.length && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-400">Aucun rapport SOR trouvé.</td></tr>}
+                    {!filtered.length && <tr><td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400">Aucun rapport SOR trouvé.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -281,12 +300,14 @@ function SorDetails({ sor }: { sor: SorObservation }) {
         <DetailRow label="Date" value={formatSorDate(sor)} />
         <DetailRow label="Observateur" value={sor.observerName || "—"} />
         <DetailRow label="Classe" value={sor.category} />
+        <DetailRow label="Classification cause" value={sor.causeClassification || "—"} />
         <DetailRow label="Statut" value={<span className={`rounded-full px-2 py-1 text-[10px] font-medium ${statusTone[sor.status] ?? "bg-slate-100 text-slate-600"}`}>{sor.status}</span>} />
       </div>
       <DetailBlock label="Observation" value={sor.description} />
       <DetailBlock label="Cause" value={sor.rootCause || "—"} />
       <DetailBlock label="Action immédiate" value={sor.immediateAction || "—"} />
       <DetailBlock label="Action corrective / prévention" value={sor.correctiveAction || "—"} />
+      {Object.entries(sor.reportDetails).map(([key, value]) => <DetailRow key={key} label={key} value={String(value)} />)}
       <p className="border-t border-slate-100 pt-3 text-[11px] text-slate-400">Consultation uniquement · aucune modification disponible</p>
     </div>
   );

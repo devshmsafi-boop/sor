@@ -54,7 +54,8 @@ export class PostgrestClient {
   constructor(
     private readonly userToken?: string | null,
     private readonly adminAuthenticated = false,
-    private readonly allowPublicForm6Insert = false
+    private readonly allowPublicForm6Insert = false,
+    private readonly allowPublicSorInsert = false
   ) {}
 
   private async request<T>(
@@ -64,9 +65,11 @@ export class PostgrestClient {
     body?: unknown,
     extraHeaders: Record<string, string> = {}
   ): Promise<T> {
-    const isPublicForm6Insert =
-      this.allowPublicForm6Insert && method === "POST" && table === "form6_submissions";
-    if (!isPublicForm6Insert) assertWritesAllowed(method);
+    const isAllowedPublicInsert =
+      method === "POST" &&
+      ((this.allowPublicForm6Insert && table === "form6_submissions") ||
+        (this.allowPublicSorInsert && table === "sor_observations"));
+    if (!isAllowedPublicInsert) assertWritesAllowed(method);
     if (!isDbConfigured()) {
       throw new DbError(
         "DB_NOT_CONFIGURED",
@@ -172,9 +175,10 @@ export class PostgrestClient {
 export function dbFor(
   userToken?: string | null,
   adminAuthenticated = false,
-  allowPublicForm6Insert = false
+  allowPublicForm6Insert = false,
+  allowPublicSorInsert = false
 ): PostgrestClient {
-  return new PostgrestClient(userToken, adminAuthenticated, allowPublicForm6Insert);
+  return new PostgrestClient(userToken, adminAuthenticated, allowPublicForm6Insert, allowPublicSorInsert);
 }
 
 /** Bearer token of the incoming request, if any (forwarded to PostgREST). */

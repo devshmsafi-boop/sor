@@ -14,3 +14,7 @@ export function dbFrom(req: Request) {
 export function dbPublicFrom(allowForm6Insert = false) {
   return dbFor(null, false, allowForm6Insert);
 }
+
+export function dbPublicSorWriter() {
+  return dbFor(null, true, false, true);
+}

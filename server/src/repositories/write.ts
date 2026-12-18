@@ -1,4 +1,5 @@
 import type { PostgrestClient } from "../db/client";
+import { randomUUID } from "node:crypto";
 import { DbError } from "../db/errors";
 import { TABLE } from "../db/schema";
 import type {
@@ -90,6 +91,55 @@ export interface SorInput {
   rootCause?: string | null;
   correctiveAction?: string | null;
   status?: string;
+}
+
+export interface PublicSorInput {
+  ref?: string;
+  observedAt: string;
+  observerName: string;
+  responsibleName: string;
+  zone: string;
+  category: string;
+  riskLevel: string;
+  description: string;
+  immediateActionRequired: boolean;
+  personUnderstands: boolean;
+  rootCause: string;
+  causeClassification: string;
+  preventionAction: string;
+  actionOwner: string;
+  actionDate: string;
+  pdfUrl: string;
+}
+
+export async function createPublicSorSubmission(db: PostgrestClient, input: PublicSorInput) {
+  const ref = input.ref?.trim() || `SOR-${new Date(input.observedAt).getFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`;
+  await db.insertMinimal(TABLE.sors, {
+    ref,
+    observed_at: input.observedAt,
+    observer_name: input.observerName,
+    team_id: null,
+    observer_id: null,
+    employee_id: null,
+    zone: input.zone,
+    category: input.category,
+    type: "Improvement",
+    risk_level: input.riskLevel,
+    description: input.description,
+    immediate_action: input.immediateActionRequired ? "Oui" : "Non",
+    root_cause: input.rootCause,
+    corrective_action: input.preventionAction,
+    cause_classification: input.causeClassification,
+    report_details: {
+      personUnderstands: input.personUnderstands,
+      responsibleName: input.responsibleName,
+      actionOwner: input.actionOwner,
+      actionDate: input.actionDate,
+    },
+    pdf_url: input.pdfUrl,
+    status: "Open",
+  });
+  return { ref };
 }
 
 export async function createSor(db: PostgrestClient, input: SorInput) {

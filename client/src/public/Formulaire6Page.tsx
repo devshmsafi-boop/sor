@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, FileDown, Hexagon, Loader2 } from "lucide-react";
+import { CheckCircle2, FileDown, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button, Field, Input, Textarea } from "../components/ui/primitives";
 import { SignaturePad } from "./components/SignaturePad";
 import { generateFormulaire6Pdf } from "./pdf/generateFormulaire6Pdf";
 import { api, ApiError, type ContractDTO } from "../api/client";
+import { PublicFormHeader } from "./components/PublicFormHeader";
 
 /**
  * Les 8 indicateurs du Formulaire n°6, dans l'ordre exact du tableau de
@@ -229,14 +231,9 @@ export default function Formulaire6Page() {
 
   return (
     <div className="flex min-h-screen flex-col items-center bg-bg px-4 py-10">
-      <div className="mb-6 flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#12784f] ring-1 ring-inset ring-white/20">
-          <Hexagon className="h-5 w-5 text-[#f7d574]" strokeWidth={2.3} />
-        </span>
-        <div>
-          <p className="text-[14px] font-semibold text-ink">Formulaire n°6 — Reporting des indicateurs HSE</p>
-          <p className="text-[12px] text-ink2">Annexe S-HSE-27 · OCP</p>
-        </div>
+      <div className="w-full max-w-[720px]">
+        <Link to="/" className="mb-3 inline-flex text-[12px] text-ink2 hover:text-ink">← Choisir un formulaire</Link>
+        <PublicFormHeader title="Formulaire n°6 — Reporting des indicateurs HSE" subtitle="Annexe S-HSE-27 · OCP" />
       </div>
 
       {loadState === "loading" && (

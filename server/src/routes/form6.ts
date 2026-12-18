@@ -4,7 +4,7 @@ import { asyncHandler, created, fail, ok } from "../lib/http";
 import { createForm6Submission } from "../repositories/write";
 import { loadForm6PdfPathById, loadForm6SubmissionById, loadForm6Submissions } from "../repositories/read";
 import { dbFrom, dbPublicFrom } from "./_db";
-import { createSignedForm6PdfUrl, uploadForm6Pdf } from "../services/pdfStorage";
+import { createSignedReportPdfUrl, uploadForm6Pdf } from "../services/pdfStorage";
 
 export const form6Router = Router();
 const pdfUploadSchema = z.object({
@@ -68,7 +68,7 @@ form6Router.get(
   asyncHandler(async (req, res) => {
     const submission = await loadForm6PdfPathById(dbFrom(req), String(req.params.id));
     if (!submission?.pdf_url) return fail(res, 404, "PDF_NOT_FOUND", "Aucun PDF archivé pour ce rapport.");
-    const signedUrl = await createSignedForm6PdfUrl(submission.pdf_url);
+    const signedUrl = await createSignedReportPdfUrl(submission.pdf_url);
     return ok(res, { signedUrl });
   })
 );

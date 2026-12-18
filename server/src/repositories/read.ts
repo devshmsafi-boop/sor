@@ -107,6 +107,15 @@ export async function loadSorById(db: PostgrestClient, id: string) {
   return rows[0] ?? null;
 }
 
+export async function loadSorPdfPathById(db: PostgrestClient, id: string) {
+  const rows = await db.select<{ id: string; pdf_url: string | null }>(TABLE.sors, {
+    select: "id,pdf_url",
+    filters: { id: { op: "eq", value: id } },
+    limit: 1,
+  });
+  return rows[0] ?? null;
+}
+
 export async function loadActionById(db: PostgrestClient, id: string) {
   const rows = await db.select<ActionRow>(TABLE.actions, {
     select: SELECT.actions,

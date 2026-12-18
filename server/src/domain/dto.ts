@@ -75,6 +75,9 @@ export interface SorDTO {
   observerName: string;
   employeeId: string | null;
   teamId: string;
+  causeClassification: string;
+  reportDetails: Record<string, string | boolean>;
+  pdfUrl: string | null;
   department: string;
   zone: string;
   category: string;

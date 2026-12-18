@@ -21,23 +21,24 @@ export const apiRouter = Router();
 /**
  * Verrou lecture seule — premier middleware de l'API.
  *
- * Refuse les écritures avant les handlers, sauf l’archivage PDF et la
- * soumission publique du Formulaire 6; ces deux routes ont leurs propres
- * validations et restrictions RLS. Toutes les autres écritures restent bloquées.
+ * Refuse les écritures avant les handlers, sauf les soumissions publiques
+ * dédiées au Formulaire 6 et au SOR; elles ont leurs propres validations et
+ * restrictions RLS. Toutes les autres écritures restent bloquées.
  */
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/health", healthRouter);
 apiRouter.use((req, res, next) => {
   if (
     (req.method === "GET" && req.path === "/contracts") ||
-    (req.method === "POST" && (req.path === "/form6" || req.path === "/form6/pdf"))
+    (req.method === "POST" &&
+      (req.path === "/form6" || req.path === "/form6/pdf" || req.path === "/sors/public"))
   ) {
     return next();
   }
   return requireAdmin(req, res, next);
 });
 apiRouter.use((req, _res, next) => {
-  if (req.method === "POST" && (req.path === "/form6/pdf" || req.path === "/form6")) return next();
+  if (req.method === "POST" && (req.path === "/form6/pdf" || req.path === "/form6" || req.path === "/sors/public")) return next();
   try {
     assertWritesAllowed(req.method);
   } catch (err) {

@@ -41,7 +41,7 @@ export const SELECT = {
   employees:
     "id,badge,full_name,job_title,team_id,supervisor_id,department,hired_at,status,productivity,quality,behavior,hse,teamwork,trend,evaluation_coverage",
   sors:
-    "id,ref,observed_at,observer_id,observer:employees!sor_observations_observer_id_fkey(full_name),employee_id,team_id,zone,category,type,risk_level,description,immediate_action,root_cause,corrective_action,status,validated_by,validated_at,created_at",
+    "id,ref,observed_at,observer_id,observer:employees!sor_observations_observer_id_fkey(full_name),observer_name,employee_id,team_id,zone,category,type,risk_level,description,immediate_action,root_cause,corrective_action,cause_classification,report_details,pdf_url,status,validated_by,validated_at,created_at",
   actions: "id,ref,title,description,sor_id,team_id,owner_id,priority,created_at,due_date,status,progress",
   assessments:
     "id,ref,employee_id,evaluator_id,period,status,overall,strengths,improvements,recommended_actions,employee_feedback,justification,submitted_at,created_at",
@@ -101,8 +101,9 @@ export interface SorRow {
   observed_at: string;
   observer_id: string | null;
   observer: { full_name: string } | null;
+  observer_name: string | null;
   employee_id: string | null;
-  team_id: string;
+  team_id: string | null;
   zone: string;
   category: string;
   type: string;
@@ -111,6 +112,9 @@ export interface SorRow {
   immediate_action: string;
   root_cause: string | null;
   corrective_action: string | null;
+  cause_classification: string | null;
+  report_details: Record<string, string | boolean> | null;
+  pdf_url: string | null;
   status: string;
   validated_by: string | null;
   validated_at: string | null;
