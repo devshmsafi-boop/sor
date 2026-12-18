@@ -1,10 +1,17 @@
 [build]
   command = "pnpm build"
   publish = "dist"
+  functions = "netlify/functions"
 
 [build.environment]
   NODE_VERSION = "22"
   PNPM_VERSION = "12.21.0"
+
+[[redirects]]
+  from = "/api/form6/pdf"
+  to = "/.netlify/functions/archive-form6-pdf"
+  status = 200
+  force = true
 
 # SPA (hash routing) — une seule page à servir
 [[redirects]]
@@ -12,9 +19,8 @@
   to = "/index.html"
   status = 200
 
-# Note : le déploiement statique ne contient AUCUNE fonction API.
-# L'application doit pointer vers l'API Express via VITE_API_URL
-# (voir .env.example). Aucune donnée n'est servie en local.
+# Les autres routes API de l'application restent hébergées par l'API Express
+# configurée via VITE_API_URL; cette fonction archive uniquement les PDF HSE.
 
 [[headers]]
   for = "/*"

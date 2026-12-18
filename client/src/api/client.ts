@@ -18,6 +18,7 @@ import type { AppUser } from "../types";
  */
 
 const BASE = ((import.meta.env?.VITE_API_URL as string | undefined) ?? "/api").replace(/\/+$/, "");
+const PDF_ARCHIVE_BASE = ((import.meta.env?.VITE_PDF_ARCHIVE_URL as string | undefined) ?? BASE).replace(/\/+$/, "");
 export const ADMIN_SESSION_STORAGE_KEY = "sor-admin-session";
 
 export type ApiErrorCode =
@@ -71,10 +72,10 @@ export class ApiError extends Error {
 type Envelope<T> = { data: T; meta?: Record<string, unknown> };
 type ErrorBody = { error?: { code?: string; message?: string; details?: unknown } };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, base = BASE): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, {
+    response = await fetch(`${base}${path}`, {
       ...init,
       headers: {
         Accept: "application/json",
@@ -251,7 +252,7 @@ export const api = {
   listContracts: () => request<ContractDTO[]>("/contracts"),
   getContract: (id: string) => request<ContractDTO>(`/contracts/${id}`),
   uploadForm6Pdf: (input: { periodeDebut: string; pdfBase64: string }) =>
-    request<{ objectPath: string }>("/form6/pdf", { method: "POST", ...json(input) }),
+    request<{ objectPath: string }>("/form6/pdf", { method: "POST", ...json(input) }, PDF_ARCHIVE_BASE),
   submitForm6: (input: Form6SubmissionInput) =>
     request<Form6SubmissionDTO>("/form6", { method: "POST", ...json(input) }),
   listForm6Submissions: () => request<Form6SubmissionDTO[]>("/form6"),
