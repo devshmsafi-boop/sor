@@ -70,11 +70,9 @@ export function exportBaseSorToXlsx(sors: SorObservation[], fileName = "base-sor
       s.correctiveAction || "",
       s.category,
       s.status,
-      // Absent du schéma actuel (pas de compteur de récurrence par SOR) :
-      // laissé vide plutôt qu'estimé.
+      // Le schéma ne stocke pas de compteur de récurrence par SOR.
       "",
-      // Absent du schéma actuel (pas de statut de signature papier distinct
-      // du statut de workflow `status`) : laissé vide plutôt qu'estimé.
+      // Le statut de workflow ne représente pas une signature papier.
       "",
       s.rootCause || "",
     ]);
@@ -98,6 +96,67 @@ export function exportBaseSorToXlsx(sors: SorObservation[], fileName = "base-sor
   XLSX.utils.book_append_sheet(workbook, sheet, "Base SOR");
   XLSX.writeFile(workbook, fileName);
 }
+
+export function exportAllSorReportsToXlsx(sors: SorObservation[], fileName = "rapports-sor-complets.xlsx") {
+  const detailKeys = [...new Set(sors.flatMap((sor) => Object.keys(sor.reportDetails)))].sort();
+  const header = [
+    "N° SOR",
+    "Date",
+    "Heure",
+    "Observateur",
+    "Zone",
+    "Catégorie",
+    "Type",
+    "Niveau de risque",
+    "Statut",
+    "Observation",
+    "Action immédiate",
+    "Cause",
+    "Classification de la cause",
+    "Action corrective / prévention",
+    "Validé par",
+    "Pièces jointes",
+    "PDF archivé",
+    ...detailKeys.map((key) => `Détail — ${key}`),
+  ];
+
+  const rows = [...sors]
+    .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`))
+    .map((sor) => [
+      sor.ref,
+      sor.date,
+      sor.time,
+      sor.observerName,
+      sor.zone,
+      sor.category,
+      typeLabel(sor.type),
+      criticiteLabel(sor.riskLevel),
+      sor.status,
+      sor.description,
+      sor.immediateAction,
+      sor.rootCause,
+      sor.causeClassification,
+      sor.correctiveAction,
+      sor.validatedBy || "",
+      sor.attachments.map((attachment) => attachment.name).join(", "),
+      sor.pdfUrl ? "Oui" : "Non",
+      ...detailKeys.map((key) => {
+        const value = sor.reportDetails[key];
+        return typeof value === "boolean" ? (value ? "Oui" : "Non") : value ?? "";
+      }),
+    ]);
+
+  const sheet = XLSX.utils.aoa_to_sheet([header, ...rows]);
+  const range = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: header.length - 1 } });
+  sheet["!cols"] = header.map((_, index) => ({ wch: index < 9 ? 18 : 32 }));
+  sheet["!autofilter"] = { ref: range };
+  sheet["!freeze"] = { xSplit: 0, ySplit: 1, topLeftCell: "A2", activePane: "bottomLeft", state: "frozen" };
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "Tous les SOR");
+  XLSX.writeFile(workbook, fileName);
+}
+
 
 export interface MonthlySummaryRow {
   mois: string;

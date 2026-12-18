@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowRight, Download, Loader2, Search, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Download, FileSpreadsheet, Loader2, Search, ShieldCheck } from "lucide-react";
 import { Modal } from "../components/ui/Overlays";
 import { api, ApiError } from "../api/client";
 import type { ContractDTO, Form6SubmissionSummaryDTO } from "../api/client";
 import type { SorObservation } from "../types";
 import { formatDate } from "../utils/format";
+import { exportAllSorReportsToXlsx } from "../utils/excelExport";
 
 const statusTone: Record<string, string> = {
   Open: "bg-amber-50 text-amber-700",
@@ -144,15 +145,27 @@ export default function SorDashboard() {
                   <h2 className="text-sm font-semibold text-slate-800">Rapports SOR</h2>
                   <p className="mt-0.5 text-xs text-slate-500">{filtered.length} rapport{filtered.length === 1 ? "" : "s"}</p>
                 </div>
-                <label className="relative block w-full sm:w-72">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Rechercher un rapport…"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/10"
-                  />
-                </label>
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  <label className="relative block w-full sm:w-72">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="Rechercher un rapport…"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/10"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!sors.length}
+                    onClick={() => exportAllSorReportsToXlsx(sors)}
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-800 bg-emerald-800 px-3 text-xs font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Télécharger tous les rapports SOR au format Excel"
+                  >
+                    <FileSpreadsheet className="h-4 w-4" />
+                    Exporter Excel
+                  </button>
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] border-collapse text-left">
