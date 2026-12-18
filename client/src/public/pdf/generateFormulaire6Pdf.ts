@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import ocpLogoDataUrl from "./ocp-logo.png?inline";
+import { drawOcpHeader, PDF_CONTENT_WIDTH, PDF_MARGIN } from "./ocpPdfLayout";
 
 /**
  * Reproduction fidèle de `Formulaire_N_6_SVN_MP1_11_2026.pdf` (Annexe
@@ -49,13 +49,12 @@ export interface Formulaire6PdfData {
 
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
-const MARGIN = 14;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+const MARGIN = PDF_MARGIN;
+const CONTENT_WIDTH = PDF_CONTENT_WIDTH;
 
 const INK = "#1c2733";
 const INK_SOFT = "#4a5568";
 const LINE = "#c3cad3";
-const BRAND_GREEN = "#12784f";
 
 function formatDateFr(isoDate: string): string {
   const [y, m, d] = isoDate.split("-");
@@ -63,50 +62,6 @@ function formatDateFr(isoDate: string): string {
   return `${d}/${m}/${y}`;
 }
 
-function drawHeader(doc: jsPDF, pageLabel: string) {
-  const top = MARGIN;
-  const headerH = 29;
-  const logoW = 38;
-  const metaW = 40;
-  const titleX = MARGIN + logoW;
-  const titleW = CONTENT_WIDTH - logoW - metaW;
-  const metaX = titleX + titleW;
-
-  doc.setDrawColor(LINE);
-  doc.setLineWidth(0.2);
-  doc.rect(MARGIN, top, logoW, headerH);
-  doc.rect(titleX, top, titleW, headerH);
-  doc.rect(metaX, top, metaW, headerH);
-  doc.addImage(ocpLogoDataUrl, "PNG", MARGIN + 2, top + 2, logoW - 4, headerH - 4);
-
-  doc.setTextColor(INK);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.text("Annexe S", titleX + titleW / 2, top + 5.5, { align: "center" });
-  doc.setFontSize(9.5);
-  doc.setFont("helvetica", "normal");
-  doc.text("Exigences Hygiène, Sécurité et Environnement", titleX + titleW / 2, top + 11, { align: "center" });
-  doc.text("de OCP vis-à-vis de ses contractants", titleX + titleW / 2, top + 15, { align: "center" });
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text("Formulaire n°6 : Reporting des principaux indicateurs HSE", titleX + titleW / 2, top + 23, {
-    align: "center",
-    maxWidth: titleW - 3,
-  });
-
-  const metaRows = ["Annexe S-HSE-27", "Edition : 2.1", "Date d'émission 27/07/2018", `Page ${pageLabel}`];
-  const metaRowH = headerH / metaRows.length;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(INK_SOFT);
-  metaRows.forEach((text, i) => {
-    const rowY = top + i * metaRowH;
-    if (i > 0) doc.line(metaX, rowY, metaX + metaW, rowY);
-    doc.text(text, metaX + metaW / 2, rowY + metaRowH / 2 + 1, { align: "center", maxWidth: metaW - 2 });
-  });
-
-  return top + headerH + 2;
-}
 
 /** Tableau méta 2 colonnes (libellé / valeur), largeur pleine page. */
 function drawContractTable(
@@ -242,7 +197,7 @@ export function generateFormulaire6Pdf(data: Formulaire6PdfData): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
   doc.setProperties({ title: `Formulaire n6 - ${data.contrat.numeroContrat}` });
 
-  let y = drawHeader(doc, data.pageLabel ?? "");
+  let y = drawOcpHeader(doc, "Formulaire n°6 : Reporting des principaux indicateurs HSE", data.pageLabel ?? "");
 
   doc.setFont("helvetica", "bolditalic");
   doc.setFontSize(8.5);

@@ -38,3 +38,5 @@ create policy "insert public sor" on public.sor_observations
     and validated_by is null
     and validated_at is null
   );
+
+notify pgrst, 'reload schema';

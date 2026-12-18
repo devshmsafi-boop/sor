@@ -16,5 +16,5 @@ export function dbPublicFrom(allowForm6Insert = false) {
 }
 
 export function dbPublicSorWriter() {
-  return dbFor(null, true, false, true);
+  return dbFor(null, false, false, true);
 }
