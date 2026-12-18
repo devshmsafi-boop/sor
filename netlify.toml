@@ -1,3 +1,11 @@
+[build]
+  command = "pnpm build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
 [[redirects]]
   from = "/api/auth/login"
   to = "/.netlify/functions/auth-login"
@@ -7,5 +15,17 @@
 [[redirects]]
   from = "/api/auth/session"
   to = "/.netlify/functions/auth-session"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/form6/pdf"
+  to = "/.netlify/functions/archive-form6-pdf"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
   status = 200
   force = true

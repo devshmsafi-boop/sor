@@ -1,3 +1,4 @@
+import { issueStatelessToken } from "../../server/src/lib/statelessToken";
 interface NetlifyEvent {
   httpMethod: string;
   body: string | null;
@@ -12,7 +13,6 @@ interface NetlifyResponse {
 
 // Verrou simple (pas une mesure de sécurité) : code fixe connu des seuls admins du dashboard.
 const DASHBOARD_PIN = "101025";
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8h
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const failures = new Map<string, { count: number; resetAt: number }>();
@@ -23,12 +23,6 @@ function response(statusCode: number, data: unknown): NetlifyResponse {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     body: JSON.stringify(statusCode < 400 ? { data } : { error: data }),
   };
-}
-
-// Jeton simple : horodatage d'expiration encodé, vérifiable sans base de données ni état partagé.
-function issueToken(): string {
-  const payload = JSON.stringify({ exp: Date.now() + SESSION_TTL_MS });
-  return Buffer.from(payload).toString("base64url");
 }
 
 export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
@@ -61,6 +55,10 @@ export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
     return response(401, { code: "INVALID_PIN", message: "Code PIN invalide ou trop de tentatives." });
   }
 
+  const token = issueStatelessToken();
+  if (!token) {
+    return response(503, { code: "AUTH_NOT_CONFIGURED", message: "Définir ADMIN_TOKEN_SECRET dans Netlify." });
+  }
   failures.delete(ip);
-  return response(200, { token: issueToken() });
+  return response(200, { token });
 }

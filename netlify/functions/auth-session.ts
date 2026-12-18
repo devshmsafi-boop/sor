@@ -1,3 +1,4 @@
+import { isStatelessTokenValid } from "../../server/src/lib/statelessToken";
 interface NetlifyEvent {
   httpMethod: string;
   headers: Record<string, string | undefined>;
@@ -22,19 +23,9 @@ function bearerToken(header: string | undefined): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
-function isValidToken(token: string | null): boolean {
-  if (!token) return false;
-  try {
-    const payload = JSON.parse(Buffer.from(token, "base64url").toString()) as { exp: number };
-    return typeof payload.exp === "number" && payload.exp > Date.now();
-  } catch {
-    return false;
-  }
-}
-
 export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
   const token = bearerToken(event.headers.authorization);
-  return isValidToken(token)
+  return isStatelessTokenValid(token)
     ? response(200, { authenticated: true })
     : response(401, { code: "ADMIN_AUTH_REQUIRED", message: "Session expirée." });
 }
