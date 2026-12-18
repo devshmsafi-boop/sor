@@ -218,6 +218,8 @@ export interface Form6SubmissionRow {
   created_at: string;
 }
 
+export type Form6SubmissionSummaryRow = Omit<Form6SubmissionRow, "signature_image_url">;
+
 /* ------------------------------------------------------------------ */
 /* Valeurs autorisées par les contraintes CHECK du schéma              */
 /* ------------------------------------------------------------------ */

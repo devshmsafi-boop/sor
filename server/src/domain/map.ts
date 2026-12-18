@@ -6,6 +6,7 @@ import type {
   ContractRow,
   EmployeeRow,
   Form6SubmissionRow,
+  Form6SubmissionSummaryRow,
   SorRow,
   SupervisorRow,
   TeamRow,
@@ -18,6 +19,7 @@ import type {
   ContractDTO,
   EmployeeDTO,
   Form6SubmissionDTO,
+  Form6SubmissionSummaryDTO,
   SorDTO,
   SupervisorDTO,
   TeamDTO,
@@ -314,6 +316,26 @@ export function mapForm6Submission(row: Form6SubmissionRow): Form6SubmissionDTO 
     tauxActionsEvaluations: numOrNull(row.taux_actions_evaluations),
     observations: row.observations ?? {},
     signatureImageUrl: row.signature_image_url,
+    pdfUrl: row.pdf_url,
+    createdAt: row.created_at,
+  };
+}
+
+export function mapForm6SubmissionSummary(row: Form6SubmissionSummaryRow): Form6SubmissionSummaryDTO {
+  return {
+    id: row.id,
+    contractId: row.contract_id,
+    periodeDebut: dateOnly(row.periode_debut),
+    periodeFin: dateOnly(row.periode_fin),
+    heuresTravaillees: num(row.heures_travaillees),
+    accidentsAvecArret: num(row.accidents_avec_arret),
+    accidentsSansArret: num(row.accidents_sans_arret),
+    tauxActionsAccident: numOrNull(row.taux_actions_accident),
+    nbSpa: numOrNull(row.nb_spa),
+    nbSor: num(row.nb_sor),
+    tauxActionsSor: numOrNull(row.taux_actions_sor),
+    tauxActionsEvaluations: numOrNull(row.taux_actions_evaluations),
+    observations: row.observations ?? {},
     pdfUrl: row.pdf_url,
     createdAt: row.created_at,
   };

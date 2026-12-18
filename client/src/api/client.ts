@@ -206,6 +206,8 @@ export interface Form6SubmissionDTO extends Form6SubmissionInput {
   pdfUrl: string | null;
 }
 
+export type Form6SubmissionSummaryDTO = Omit<Form6SubmissionDTO, "signatureImageUrl">;
+
 export interface AssessmentSavePayload {
   employeeId: string;
   evaluatorId: string | null;
@@ -257,7 +259,8 @@ export const api = {
     request<{ objectPath: string }>("/form6/pdf", { method: "POST", ...json(input) }, PDF_ARCHIVE_BASE),
   submitForm6: (input: Form6SubmissionInput) =>
     request<{ saved: boolean }>("/form6", { method: "POST", ...json(input) }),
-  listForm6Submissions: () => request<Form6SubmissionDTO[]>("/form6"),
+  listForm6Submissions: () => request<Form6SubmissionSummaryDTO[]>("/form6"),
+  getForm6PdfUrl: (id: string) => request<{ signedUrl: string }>(`/form6/${encodeURIComponent(id)}/pdf`),
 };
 
 /** Convertit une erreur inconnue en ApiError (pour les toasts). */

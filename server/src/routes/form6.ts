@@ -2,9 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler, created, fail, ok } from "../lib/http";
 import { createForm6Submission } from "../repositories/write";
-import { loadForm6SubmissionById, loadForm6Submissions } from "../repositories/read";
+import { loadForm6PdfPathById, loadForm6SubmissionById, loadForm6Submissions } from "../repositories/read";
 import { dbFrom, dbPublicFrom } from "./_db";
-import { uploadForm6Pdf } from "../services/pdfStorage";
+import { createSignedForm6PdfUrl, uploadForm6Pdf } from "../services/pdfStorage";
 
 export const form6Router = Router();
 const pdfUploadSchema = z.object({
@@ -60,6 +60,16 @@ form6Router.get(
   asyncHandler(async (req, res) => {
     const submissions = await loadForm6Submissions(dbFrom(req));
     return ok(res, submissions, { count: submissions.length });
+  })
+);
+
+form6Router.get(
+  "/:id/pdf",
+  asyncHandler(async (req, res) => {
+    const submission = await loadForm6PdfPathById(dbFrom(req), String(req.params.id));
+    if (!submission?.pdf_url) return fail(res, 404, "PDF_NOT_FOUND", "Aucun PDF archivé pour ce rapport.");
+    const signedUrl = await createSignedForm6PdfUrl(submission.pdf_url);
+    return ok(res, { signedUrl });
   })
 );
 

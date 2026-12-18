@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowRight, Loader2, Search, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Download, Loader2, Search, ShieldCheck } from "lucide-react";
 import { Modal } from "../components/ui/Overlays";
 import { api, ApiError } from "../api/client";
+import type { ContractDTO, Form6SubmissionSummaryDTO } from "../api/client";
 import type { SorObservation } from "../types";
 import { formatDate } from "../utils/format";
 
@@ -99,9 +100,9 @@ export default function SorDashboard() {
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800">HSE · SOR</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800">HSE · SOR & FORMULAIRE N°6</p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">Tableau de bord</h2>
-            <p className="mt-1 text-sm text-slate-500">Consultation des rapports enregistrés</p>
+            <p className="mt-1 text-sm text-slate-500">Consultation des rapports SOR et des Formulaires n°6 archivés</p>
           </div>
           <div className="grid min-w-[250px] grid-cols-3 gap-2">
             <Stat label="Rapports" value={sors.length} />
@@ -170,12 +171,102 @@ export default function SorDashboard() {
             </section>
           </>
         )}
+        <Form6Reports />
       </main>
 
       <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title={selected ? `SOR ${selected.ref}` : "Détail SOR"} subtitle={selected ? formatSorDate(selected) : undefined} size="md">
         {selected && <SorDetails sor={selected} />}
       </Modal>
     </div>
+  );
+}
+
+function Form6Reports() {
+  const [items, setItems] = useState<Form6SubmissionSummaryDTO[]>([]);
+  const [contracts, setContracts] = useState<ContractDTO[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([api.listForm6Submissions(), api.listContracts()])
+      .then(([submissions, contractList]) => {
+        if (!active) return;
+        setItems(submissions);
+        setContracts(contractList);
+      })
+      .catch((loadError) => {
+        if (!active) return;
+        setError(loadError instanceof ApiError ? loadError.userMessage : "Impossible de charger les Formulaires n°6.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function openPdf(id: string) {
+    setDownloadingId(id);
+    setError("");
+    const pdfWindow = window.open("about:blank", "_blank");
+    if (pdfWindow) pdfWindow.opener = null;
+    try {
+      const { signedUrl } = await api.getForm6PdfUrl(id);
+      if (pdfWindow) pdfWindow.location.replace(signedUrl);
+      else window.location.assign(signedUrl);
+    } catch (downloadError) {
+      pdfWindow?.close();
+      setError(downloadError instanceof ApiError ? downloadError.userMessage : "Impossible de préparer le téléchargement du PDF.");
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
+  const contractNumbers = new Map(contracts.map((contract) => [contract.id, contract.numeroContrat]));
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-800">Rapports Formulaire n°6</h2>
+          <p className="mt-0.5 text-xs text-slate-500">{items.length} rapport{items.length === 1 ? "" : "s"} · PDF archivés</p>
+        </div>
+      </div>
+      {error && <div className="border-b border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-700">{error}</div>}
+      {loading ? (
+        <div className="flex min-h-24 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Chargement des Formulaires n°6…</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] border-collapse text-left">
+            <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Période</th><th className="px-4 py-3">Contrat</th><th className="px-4 py-3">Heures</th>
+                <th className="px-4 py-3">Accidents avec / sans arrêt</th><th className="px-4 py-3">SPA / SOR</th><th className="px-4 py-3">PDF</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {items.map((item) => (
+                <tr key={item.id} className="text-xs">
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatDate(item.periodeDebut)} – {formatDate(item.periodeFin)}</td>
+                  <td className="px-4 py-3 text-slate-600">{contractNumbers.get(item.contractId) ?? "—"}</td>
+                  <td className="px-4 py-3 tabular-nums text-slate-700">{item.heuresTravaillees}</td>
+                  <td className="px-4 py-3 tabular-nums text-slate-700">{item.accidentsAvecArret} / {item.accidentsSansArret}</td>
+                  <td className="px-4 py-3 tabular-nums text-slate-700">{item.nbSpa ?? "—"} / {item.nbSor}</td>
+                  <td className="px-4 py-3">
+                    {item.pdfUrl ? (
+                      <button type="button" onClick={() => void openPdf(item.id)} disabled={downloadingId === item.id} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
+                        {downloadingId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                        Télécharger
+                      </button>
+                    ) : <span className="text-slate-400">PDF indisponible</span>}
+                  </td>
+                </tr>
+              ))}
+              {!items.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">Aucun Formulaire n°6 enregistré.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
