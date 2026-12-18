@@ -227,6 +227,7 @@ export const api = {
   adminSession: () => request<{ authenticated: boolean }>("/auth/session"),
   adminLogout: () => request<{ authenticated: boolean }>("/auth/logout", { method: "POST" }),
   bootstrap: () => request<BootstrapPayload>("/bootstrap"),
+  listSors: () => request<SorObservation[]>("/sors"),
 
   createSor: (input: SorCreateInput) => request<SorObservation>("/sors", { method: "POST", ...json(input) }),
   updateSorStatus: (id: string, status: string) =>

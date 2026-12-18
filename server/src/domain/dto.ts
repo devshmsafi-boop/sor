@@ -72,6 +72,7 @@ export interface SorDTO {
   date: string;
   time: string;
   observerId: string | null;
+  observerName: string;
   employeeId: string | null;
   teamId: string;
   department: string;

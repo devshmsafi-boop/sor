@@ -176,6 +176,7 @@ export function mapSor(row: SorRow, department: string): SorDTO {
     date,
     time,
     observerId: row.observer_id,
+    observerName: text(row.observer?.full_name),
     employeeId: row.employee_id,
     teamId: row.team_id,
     department,

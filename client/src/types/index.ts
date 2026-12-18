@@ -100,6 +100,7 @@ export interface SorObservation {
   date: string;
   time: string;
   observerId: ID | null;
+  observerName: string;
   employeeId: ID | null;
   teamId: ID;
   department: DepartmentName;

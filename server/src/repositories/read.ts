@@ -91,6 +91,11 @@ export async function teamExists(db: PostgrestClient, teamId: string): Promise<b
   return rows.length > 0;
 }
 
+export async function loadSors(db: PostgrestClient) {
+  const rows = await db.select<SorRow>(TABLE.sors, { select: SELECT.sors, order: "observed_at.desc" });
+  return rows.map((row) => mapSor(row, ""));
+}
+
 export async function loadSorById(db: PostgrestClient, id: string) {
   const rows = await db.select<SorRow>(TABLE.sors, {
     select: SELECT.sors,
