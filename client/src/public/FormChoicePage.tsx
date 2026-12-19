@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardList, FileText } from "lucide-react";
+import { ArrowRight, ClipboardList, FileText, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PublicFormHeader } from "./components/PublicFormHeader";
 
@@ -38,6 +38,15 @@ export default function FormChoicePage() {
             <ArrowRight className="h-4 w-4 shrink-0 text-ink3 transition group-hover:translate-x-0.5 group-hover:text-[#12784f]" />
           </Link>
         ))}
+        <div className="flex justify-center pt-3">
+          <Link
+            to="/admin/login"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#12784f]/25 bg-white px-4 py-2.5 text-[13px] font-semibold text-[#12784f] shadow-sm transition hover:border-[#12784f]/50 hover:bg-[#e8f3ed]"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Dashboard · accès PIN
+          </Link>
+        </div>
       </section>
     </main>
   );
