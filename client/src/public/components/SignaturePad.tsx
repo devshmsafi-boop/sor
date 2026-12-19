@@ -8,6 +8,7 @@ interface SignaturePadProps {
   /** Hauteur du canvas en pixels CSS (la largeur suit le conteneur). */
   height?: number;
   error?: string;
+  signatureLabel?: string;
 }
 
 /**
@@ -20,7 +21,7 @@ interface SignaturePadProps {
  * écrans HiDPI, tout en gardant des coordonnées logiques (CSS px) pour le
  * dessin.
  */
-export function SignaturePad({ onChange, height = 160, error }: SignaturePadProps) {
+export function SignaturePad({ onChange, height = 160, error, signatureLabel = "Visa représentant du contractant" }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const drawingRef = useRef(false);
@@ -135,7 +136,7 @@ export function SignaturePad({ onChange, height = 160, error }: SignaturePadProp
         {error ? (
           <span className="text-[11.5px] text-bad">{error}</span>
         ) : (
-          <span className="text-[11.5px] text-ink3">Visa représentant du contractant</span>
+          <span className="text-[11.5px] text-ink3">{signatureLabel}</span>
         )}
         <Button type="button" variant="ghost" size="sm" onClick={handleClear}>
           <Eraser className="h-3.5 w-3.5" />

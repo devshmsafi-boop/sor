@@ -6,7 +6,7 @@ export async function createSignedReportPdfUrl(objectPath: string): Promise<stri
   const projectUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!projectUrl || !serviceRoleKey) throw new Error("Supabase Storage n’est pas configuré côté serveur.");
-  if (!objectPath.startsWith("formulaire-n6/") && !objectPath.startsWith("sor/")) throw new Error("Chemin PDF invalide.");
+  if (!objectPath.startsWith("formulaire-n6/") && !objectPath.startsWith("rapport-journalier/") && !objectPath.startsWith("sor/")) throw new Error("Chemin PDF invalide.");
 
   const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(`${projectUrl}/storage/v1/object/sign/${STORAGE_BUCKET}/${encodedPath}`, {
@@ -54,7 +54,7 @@ export async function uploadForm6Pdf(pdf: Buffer, periodStart: string): Promise<
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!projectUrl || !serviceRoleKey) throw new Error("Supabase Storage n’est pas configuré côté serveur.");
 
-  const objectPath = `formulaire-n6/${periodStart}-${randomUUID()}.pdf`;
+  const objectPath = `rapport-journalier/${periodStart}-${randomUUID()}.pdf`;
   const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(`${projectUrl}/storage/v1/object/${STORAGE_BUCKET}/${encodedPath}`, {
     method: "POST",

@@ -37,17 +37,17 @@ const form6InputSchema = z.object({
   contractId: z.string().uuid("Identifiant de contrat invalide."),
   periodeDebut: z.string().date("Date de début de période invalide (AAAA-MM-JJ)."),
   periodeFin: z.string().date("Date de fin de période invalide (AAAA-MM-JJ)."),
-  heuresTravaillees: z.number().nonnegative("Le nombre d'heures travaillées doit être positif ou nul."),
-  accidentsAvecArret: z.number().int().nonnegative(),
-  accidentsSansArret: z.number().int().nonnegative(),
+  heuresTravaillees: z.number().nonnegative("Le nombre d'heures travaillées doit être positif ou nul.").optional(),
+  accidentsAvecArret: z.number().int().nonnegative().optional(),
+  accidentsSansArret: z.number().int().nonnegative().optional(),
   tauxActionsAccident: z.number().min(0).max(100).nullish(),
   nbSpa: z.number().int().nonnegative().nullish(),
-  nbSor: z.number().int().nonnegative(),
+  nbSor: z.number().int().nonnegative().optional(),
   tauxActionsSor: z.number().min(0).max(100).nullish(),
   tauxActionsEvaluations: z.number().min(0).max(100).nullish(),
   observations: z.record(z.string(), z.string()).optional(),
   signatureImageUrl: z.string().min(1, "La signature est obligatoire.").nullish(),
-  pdfUrl: z.string().startsWith("formulaire-n6/").max(300).nullish(),
+  pdfUrl: z.string().regex(/^(formulaire-n6|rapport-journalier)\//).max(300).nullish(),
 });
 
 /**

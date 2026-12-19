@@ -206,12 +206,12 @@ export interface Form6SubmissionInput {
   contractId: string;
   periodeDebut: string;
   periodeFin: string;
-  heuresTravaillees: number;
-  accidentsAvecArret: number;
-  accidentsSansArret: number;
+  heuresTravaillees?: number;
+  accidentsAvecArret?: number;
+  accidentsSansArret?: number;
   tauxActionsAccident: number | null;
   nbSpa: number | null;
-  nbSor: number;
+  nbSor?: number;
   tauxActionsSor: number | null;
   tauxActionsEvaluations: number | null;
   observations: Record<string, string>;

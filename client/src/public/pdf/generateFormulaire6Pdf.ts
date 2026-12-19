@@ -1,229 +1,266 @@
 import { jsPDF } from "jspdf";
-import { drawOcpHeader, PDF_CONTENT_WIDTH, PDF_MARGIN } from "./ocpPdfLayout";
-
-/**
- * Reproduction fidèle de `Formulaire_N_6_SVN_MP1_11_2026.pdf` (Annexe
- * S-HSE-27 — Reporting des principaux indicateurs HSE), format A4 portrait.
- *
- * Mise en page du PDF de référence (de haut en bas) :
- *  1. En-tête : logo OCP (gauche) + titre « Annexe S » centré, sur fond
- *     blanc ; bloc méta à droite (Annexe S-HSE-27 / Edition 2.1 / Date
- *     d'émission / Page).
- *  2. Phrase d'instruction (fréquence hebdo/mensuelle), en italique.
- *  3. Tableau méta 2 colonnes : Contrat N°, Libellé, Chef de projet,
- *     Entreprise, Durée des travaux, Fréquence de suivi.
- *  4. Bloc « Période : du [date] au [date] ».
- *  5. Tableau Indicateur / Valeur / Observations (8 lignes fixes).
- *  6. Visa représentant du contractant (signature).
- *
- * Toute cette structure est statique — seuls le bloc contrat, la période,
- * les 8 valeurs/observations et la signature viennent de la soumission.
- */
+import svnLogoDataUrl from "./svn-logo.webp?inline";
+import { REPORT_DAYS, type DailyReportData } from "../dailyReportModel";
 
 export interface Formulaire6PdfData {
-  contrat: {
-    numeroContrat: string;
-    libelle: string;
-    chefDeProjet: string;
-    entreprise: string;
-    dureeTravaux: string;
-    frequenceSuivi: string;
-  };
-  periodeDebut: string; // AAAA-MM-JJ
-  periodeFin: string; // AAAA-MM-JJ
-  indicateurs: {
-    heuresTravaillees: { valeur: string; observation: string };
-    accidentsAvecArret: { valeur: string; observation: string };
-    accidentsSansArret: { valeur: string; observation: string };
-    tauxActionsAccident: { valeur: string; observation: string };
-    nbSpa: { valeur: string; observation: string };
-    nbSor: { valeur: string; observation: string };
-    tauxActionsSor: { valeur: string; observation: string };
-    tauxActionsEvaluations: { valeur: string; observation: string };
-  };
-  /** PNG base64 (data URL) capturé par le composant `SignaturePad`. */
+  periodeDebut: string;
+  periodeFin: string;
+  report: DailyReportData;
   signatureDataUrl: string;
-  /** « 37/39 » sur le PDF de référence ; configurable si la pagination change. */
-  pageLabel?: string;
 }
 
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
-const MARGIN = PDF_MARGIN;
-const CONTENT_WIDTH = PDF_CONTENT_WIDTH;
+const LEFT = 9;
+const CONTENT_WIDTH = 192;
+const GREEN = "#e5eedf";
+const LINE = "#77836f";
+const DARK = "#263328";
 
-const INK = "#1c2733";
-const INK_SOFT = "#4a5568";
-const LINE = "#c3cad3";
-
-function formatDateFr(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-");
-  if (!y || !m || !d) return isoDate;
-  return `${d}/${m}/${y}`;
+function formatDate(value: string) {
+  if (!value) return "—";
+  const [year, month, day] = value.split("-");
+  return year && month && day ? `${day}/${month}/${year}` : value;
 }
 
+function drawPageHeader(doc: jsPDF, page: number, totalPages: number, reportDate: string) {
+  const top = 5;
+  const height = 12;
+  const logoWidth = 24;
+  const metaWidth = 40;
+  const titleX = LEFT + logoWidth;
+  const titleWidth = CONTENT_WIDTH - logoWidth - metaWidth;
+  const metaX = titleX + titleWidth;
 
-/** Tableau méta 2 colonnes (libellé / valeur), largeur pleine page. */
-function drawContractTable(
-  doc: jsPDF,
-  y: number,
-  contrat: Formulaire6PdfData["contrat"]
-): number {
-  const rows: [string, string][] = [
-    ["Contrat N°", contrat.numeroContrat],
-    ["Libellé", contrat.libelle],
-    ["Chef de projet", contrat.chefDeProjet],
-    ["Entreprise", contrat.entreprise],
-    ["Durée des travaux", contrat.dureeTravaux],
-    ["Fréquence de suivi (hebdomadaire/mensuelle)", contrat.frequenceSuivi],
-  ];
-  const labelW = 70;
-  const valueW = CONTENT_WIDTH - labelW;
-  const rowH = 7;
-
-  doc.setFontSize(9);
   doc.setDrawColor(LINE);
-  doc.setLineWidth(0.2);
+  doc.setLineWidth(0.25);
+  doc.setLineDashPattern([1, 0.8], 0);
+  doc.rect(LEFT, top, logoWidth, height);
+  doc.rect(titleX, top, titleWidth, height);
+  doc.rect(metaX, top, metaWidth, height);
+  doc.setLineDashPattern([], 0);
+  doc.addImage(svnLogoDataUrl, "WEBP", LEFT + 1.5, top + 1, logoWidth - 3, height - 2, undefined, "FAST");
 
-  rows.forEach(([label, value], i) => {
-    const rowY = y + i * rowH;
-    doc.rect(MARGIN, rowY, labelW, rowH);
-    doc.rect(MARGIN + labelW, rowY, valueW, rowH);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(INK);
-    doc.text(label, MARGIN + 2, rowY + rowH / 2 + 1.2, { maxWidth: labelW - 4 });
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(INK_SOFT);
-    doc.text(value || "—", MARGIN + labelW + 2, rowY + rowH / 2 + 1.2, { maxWidth: valueW - 4 });
-  });
-
-  return y + rows.length * rowH;
-}
-
-function drawPeriodBlock(doc: jsPDF, y: number, periodeDebut: string, periodeFin: string): number {
+  doc.setTextColor(DARK);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
-  doc.setTextColor(INK);
-  doc.text("Période :", MARGIN, y + 5);
+  doc.text("Rapport Journalier", titleX + titleWidth / 2, top + 7.5, { align: "center" });
   doc.setFont("helvetica", "normal");
-  doc.text(`du ${formatDateFr(periodeDebut)}   au ${formatDateFr(periodeFin)}`, MARGIN + 20, y + 5);
-  return y + 10;
+  doc.setFontSize(6.5);
+  doc.text("IND_HSE_43_A", metaX + metaWidth / 2, top + 3.3, { align: "center" });
+  doc.text(reportDate, metaX + metaWidth / 2, top + 6.2, { align: "center" });
+  doc.text(`Page ${page} sur ${totalPages}`, metaX + metaWidth / 2, top + 9.3, { align: "center" });
+  return top + height + 3;
 }
 
-const INDICATEUR_LABELS: [keyof Formulaire6PdfData["indicateurs"], string][] = [
-  ["heuresTravaillees", "Nombre des heures travaillées (Heures/Homme)"],
-  ["accidentsAvecArret", "Nombre d'accident avec arrêt d'activité"],
-  ["accidentsSansArret", "Nombre d'accident sans arrêt d'activité"],
-  ["tauxActionsAccident", "Taux de réalisation des actions issues des analyses d'accident"],
-  ["nbSpa", "Nombre des SPA réalisées"],
-  ["nbSor", "Nombre des SOR réalisées"],
-  ["tauxActionsSor", "Taux de réalisation des actions issues des SOR"],
-  ["tauxActionsEvaluations", "Taux de réalisation des actions issues des évaluations périodiques du CP et HSE OCP"],
-];
+function sectionHeader(doc: jsPDF, title: string, y: number) {
+  doc.setFillColor(GREEN);
+  doc.setDrawColor(LINE);
+  doc.rect(LEFT, y, CONTENT_WIDTH, 5, "FD");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(6.6);
+  doc.setTextColor(DARK);
+  doc.text(title, PAGE_WIDTH / 2, y + 3.4, { align: "center" });
+  return y + 5;
+}
 
-function drawIndicatorsTable(doc: jsPDF, y: number, indicateurs: Formulaire6PdfData["indicateurs"]): number {
-  const col1W = 65; // Indicateur
-  const col2W = 25; // Valeur
-  const col3W = CONTENT_WIDTH - col1W - col2W; // Observations
-  const headerH = 8;
+function drawColumnHeader(doc: jsPDF, headers: string[], widths: number[], y: number) {
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(5.5);
+  doc.setTextColor(DARK);
+  doc.setDrawColor(LINE);
+  let x = LEFT;
+  headers.forEach((header, index) => {
+    doc.setFillColor("#f5f7f3");
+    doc.rect(x, y, widths[index], 5, "FD");
+    const lines = doc.splitTextToSize(header, widths[index] - 1.5);
+    doc.text(lines, x + widths[index] / 2, y + 2.7, { align: "center", baseline: "middle", maxWidth: widths[index] - 1.5 });
+    x += widths[index];
+  });
+  return y + 5;
+}
 
+function drawTable(
+  doc: jsPDF,
+  title: string,
+  headers: string[],
+  widths: number[],
+  rows: string[][],
+  y: number,
+  minimumRowHeight: number,
+  reportDate: string,
+): number {
+  const drawTitleAndHeader = (continued = false) => {
+    let next = drawPageHeader(doc, doc.getCurrentPageInfo().pageNumber, doc.getNumberOfPages(), reportDate);
+    next = sectionHeader(doc, continued ? `${title} (suite)` : title, next);
+    return drawColumnHeader(doc, headers, widths, next);
+  };
+
+  y = sectionHeader(doc, title, y);
+  y = drawColumnHeader(doc, headers, widths, y);
+  const lineHeight = 2.35;
+
+  rows.forEach((row) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(5.5);
+    const cells = row.map((value, index) => doc.splitTextToSize(value || "", widths[index] - 1.8));
+    const lines = Math.max(1, ...cells.map((cell) => cell.length));
+    const rowHeight = Math.max(minimumRowHeight, lines * lineHeight + 1.6);
+    if (y + rowHeight > PAGE_HEIGHT - 14) {
+      doc.addPage();
+      y = drawTitleAndHeader(true);
+    }
+
+    let x = LEFT;
+    row.forEach((value, index) => {
+      doc.setDrawColor(LINE);
+      doc.setLineWidth(0.18);
+      doc.rect(x, y, widths[index], rowHeight);
+      if (value) {
+        doc.setTextColor(DARK);
+        doc.text(cells[index], x + widths[index] / 2, y + rowHeight / 2, {
+          align: index === 0 ? "left" : "center",
+          baseline: "middle",
+          maxWidth: widths[index] - 1.8,
+        });
+      }
+      x += widths[index];
+    });
+    y += rowHeight;
+  });
+
+  return y + 1.2;
+}
+
+function drawSignatures(doc: jsPDF, y: number, signatureDataUrl: string, reportDate: string) {
+  const requiredHeight = 19;
+  if (y + requiredHeight > PAGE_HEIGHT - 8) {
+    doc.addPage();
+    y = drawPageHeader(doc, doc.getCurrentPageInfo().pageNumber, doc.getNumberOfPages(), reportDate) + 1;
+  }
+  const columnWidth = CONTENT_WIDTH / 2;
   doc.setDrawColor(LINE);
   doc.setLineWidth(0.2);
-  doc.setFillColor("#eef1f4");
-  doc.rect(MARGIN, y, col1W, headerH, "F");
-  doc.rect(MARGIN + col1W, y, col2W, headerH, "F");
-  doc.rect(MARGIN + col1W + col2W, y, col3W, headerH, "F");
+  doc.rect(LEFT, y, columnWidth, requiredHeight);
+  doc.rect(LEFT + columnWidth, y, columnWidth, requiredHeight);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.setTextColor(INK);
-  doc.text("Indicateur", MARGIN + col1W / 2, y + headerH / 2 + 1.2, { align: "center" });
-  doc.text("Valeur", MARGIN + col1W + col2W / 2, y + headerH / 2 + 1.2, { align: "center" });
-  doc.text("Observations", MARGIN + col1W + col2W + col3W / 2, y + headerH / 2 + 1.2, { align: "center" });
-
-  let rowY = y + headerH;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-
-  for (const [key, label] of INDICATEUR_LABELS) {
-    const entry = indicateurs[key];
-    const labelLines = doc.splitTextToSize(label, col1W - 4);
-    const obsLines = doc.splitTextToSize(entry.observation || "", col3W - 4);
-    const rowH = Math.max(9, (Math.max(labelLines.length, obsLines.length) + 0.4) * 4.2);
-
-    doc.rect(MARGIN, rowY, col1W, rowH);
-    doc.rect(MARGIN + col1W, rowY, col2W, rowH);
-    doc.rect(MARGIN + col1W + col2W, rowY, col3W, rowH);
-
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(INK);
-    doc.text(labelLines, MARGIN + 2, rowY + 4.2);
-
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(INK);
-    doc.text(entry.valeur || "—", MARGIN + col1W + col2W / 2, rowY + rowH / 2 + 1, { align: "center" });
-
-    doc.setTextColor(INK_SOFT);
-    doc.text(obsLines, MARGIN + col1W + col2W + 2, rowY + 4.2);
-
-    rowY += rowH;
-  }
-
-  return rowY;
-}
-
-function drawSignatureBlock(doc: jsPDF, y: number, signatureDataUrl: string): void {
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(INK);
-  doc.text("Visa représentant du contractant", PAGE_WIDTH / 2, y + 6, { align: "center" });
-
-  const sigW = 20;
-  const sigH = 14;
+  doc.setFontSize(6);
+  doc.setTextColor(DARK);
+  doc.text("VISA Animateur HSE", LEFT + columnWidth / 2, y + 3.5, { align: "center" });
+  doc.text("VISA Chef de chantier / représentant du contractant", LEFT + columnWidth + columnWidth / 2, y + 3.5, { align: "center", maxWidth: columnWidth - 3 });
   if (signatureDataUrl) {
     try {
-      doc.addImage(signatureDataUrl, "PNG", MARGIN + 18, y + 9, sigW, sigH, undefined, "FAST");
+      doc.addImage(signatureDataUrl, "PNG", LEFT + columnWidth + 5, y + 5, columnWidth - 10, 12, undefined, "FAST");
     } catch {
-      // Une signature corrompue ne doit jamais faire échouer la génération
-      // du PDF : le cadre vide reste visible, l'erreur est silencieuse ici
-      // (la validation côté formulaire a déjà empêché la soumission sans
-      // signature valide).
+      // Keep the visa area available if a signature image cannot be decoded.
     }
   }
 }
 
-/** Génère le PDF et retourne le document jsPDF (le code appelant choisit
- *  `doc.save(...)`, `doc.output("blob")`, etc. selon le besoin). */
+function drawSensibilisationTable(doc: jsPDF, rows: string[][], zone: string, y: number, reportDate: string): number {
+  const title = "Sensibilisations";
+  const headers = ["Zone", "Jours", "Thèmes", "Nombre de participants", "Durée en min", "Commentaires"];
+  const widths = [18, 15, 62, 27, 20, 50];
+  y = sectionHeader(doc, title, y);
+  y = drawColumnHeader(doc, headers, widths, y);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(5.5);
+  const lineHeight = 2.35;
+  const rowHeights = rows.map((row) => {
+    const lineCount = Math.max(1, ...row.slice(1).map((value, index) => doc.splitTextToSize(value || "", widths[index + 1] - 1.8).length));
+    return Math.max(5.2, lineCount * lineHeight + 1.6);
+  });
+  const tableHeight = rowHeights.reduce((sum, height) => sum + height, 0);
+  if (y + tableHeight > PAGE_HEIGHT - 14) {
+    doc.addPage();
+    y = drawPageHeader(doc, doc.getCurrentPageInfo().pageNumber, doc.getNumberOfPages(), reportDate);
+    y = sectionHeader(doc, `${title} (suite)`, y);
+    y = drawColumnHeader(doc, headers, widths, y);
+  }
+
+  doc.setDrawColor(LINE);
+  doc.setLineWidth(0.18);
+  doc.rect(LEFT, y, widths[0], tableHeight);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(5.5);
+  if (zone) doc.text(doc.splitTextToSize(zone, widths[0] - 1.8), LEFT + widths[0] / 2, y + tableHeight / 2, { align: "center", baseline: "middle" });
+  let rowY = y;
+  rows.forEach((row, rowIndex) => {
+    let x = LEFT + widths[0];
+    row.slice(1).forEach((value, columnIndex) => {
+      const width = widths[columnIndex + 1];
+      doc.rect(x, rowY, width, rowHeights[rowIndex]);
+      if (value) {
+        const lines = doc.splitTextToSize(value, width - 1.8);
+        doc.setTextColor(DARK);
+        doc.text(lines, x + width / 2, rowY + rowHeights[rowIndex] / 2, { align: columnIndex === 0 ? "left" : "center", baseline: "middle", maxWidth: width - 1.8 });
+      }
+      x += width;
+    });
+    rowY += rowHeights[rowIndex];
+  });
+  return y + tableHeight + 1.2;
+}
+
 export function generateFormulaire6Pdf(data: Formulaire6PdfData): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-  doc.setProperties({ title: `Rapport journalier - ${data.contrat.numeroContrat}` });
+  doc.setProperties({ title: `Rapport journalier SVN - ${formatDate(data.periodeDebut)}` });
+  const reportDate = formatDate(data.periodeDebut);
+  let y = drawPageHeader(doc, 1, 1, reportDate);
 
-  let y = drawOcpHeader(doc, "Rapport journalier des principaux indicateurs HSE", data.pageLabel ?? "");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(DARK);
+  doc.text(`Date : ${formatDate(data.periodeDebut)}    au    ${formatDate(data.periodeFin)}`, LEFT + 20, y + 2.5);
+  doc.text(`Zone : ${data.report.zone || "—"}`, LEFT + CONTENT_WIDTH - 44, y + 2.5);
+  y += 5;
 
-  doc.setFont("helvetica", "bolditalic");
-  doc.setFontSize(8.5);
-  doc.setTextColor(INK);
-  const instruction = [
-    "Ce formulaire doit être renseigné par le contractant et transmis au chef de projet en respectant la fréquence suivante :",
-    "• Hebdomadaire si la durée du contrat < 3 mois",
-    "• Mensuelle si la durée du contrat > 3 mois",
-  ].flatMap((line) => doc.splitTextToSize(line, CONTENT_WIDTH));
-  doc.text(instruction, MARGIN, y);
-  y += instruction.length * 3.7 + 4;
+  const sensibilisations = data.report.sensibilisations.map((row) => [
+    "",
+    row.day,
+    row.theme,
+    row.participants,
+    row.minutes ? `${row.minutes} min` : "",
+    row.comments,
+  ]);
+  y = drawSensibilisationTable(doc, sensibilisations, data.report.zone, y, reportDate);
 
-  y = drawContractTable(doc, y, data.contrat) + 4;
-  y = drawPeriodBlock(doc, y, data.periodeDebut, data.periodeFin) + 2;
-  y = drawIndicatorsTable(doc, y, data.indicateurs) + 10;
+  const indicatorRows = data.report.indicateurs.map((row) => [
+    row.label,
+    ...row.daily,
+    row.daily.every((value) => !value.trim()) ? "" : String(row.daily.reduce((sum, value) => sum + (Number(value) || 0), 0)),
+    row.observation,
+  ]);
+  y = drawTable(doc, "Indicateur HSE", ["Réalisé", ...REPORT_DAYS.map((day) => day.slice(0, 1)), "Total", "Observations"], [53, 9, 9, 9, 9, 9, 9, 9, 13, 63], indicatorRows, y, 5.1, reportDate);
 
-  if (y > PAGE_HEIGHT - 45) {
-    doc.addPage();
-    y = MARGIN;
+  const eventRows = data.report.evenements.map((row) => [row.zone, row.description, row.hour, row.immediateActions]);
+  y = drawTable(doc, "Événements indésirables (incidents, presqu’accidents, accidents)", ["Zone", "Description", "Heure", "Actions immédiates"], [21, 90, 20, 61], eventRows, y, 7, reportDate);
+
+  const wasteRows = data.report.dechets.map((row) => [row.type, row.nature, row.binColor, row.quantity, row.observation]);
+  y = drawTable(doc, "Déchets évacués", ["Type de déchets", "Nature des déchets", "Couleur de la benne", "Quantité évacuée", "Observations"], [38, 38, 38, 29, 49], wasteRows, y, 6.2, reportDate);
+
+  const equipmentRows = data.report.engins.map((row) => [row.designation, row.condition, row.zone, row.observation]);
+  y = drawTable(doc, "Engins et matériels", ["Désignation", "État", "Affectation / Zone", "Observations"], [45, 28, 55, 64], equipmentRows, y, 6.5, reportDate);
+
+  drawSignatures(doc, y, data.signatureDataUrl, reportDate);
+  const totalPages = doc.getNumberOfPages();
+  for (let page = 1; page <= totalPages; page += 1) {
+    doc.setPage(page);
+    doc.setFillColor(255, 255, 255);
+    doc.rect(161.5, 5.5, 39, 11, "F");
+    doc.setDrawColor(LINE);
+    doc.line(161, 9, 201, 9);
+    doc.line(161, 13, 201, 13);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(DARK);
+    doc.text("IND_HSE_43_A", 181, 8.3, { align: "center" });
+    doc.text(reportDate, 181, 11.2, { align: "center" });
+    doc.text(`Page ${page} sur ${totalPages}`, 181, 14.3, { align: "center" });
   }
-  drawSignatureBlock(doc, y, data.signatureDataUrl);
-
   return doc;
 }
 
-/** Génère le PDF et déclenche son téléchargement immédiat. */
 export function downloadFormulaire6Pdf(data: Formulaire6PdfData, fileName: string): void {
   generateFormulaire6Pdf(data).save(fileName);
 }

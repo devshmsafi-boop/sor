@@ -271,8 +271,7 @@ function Form6Reports() {
           <table className="w-full min-w-[760px] border-collapse text-left">
             <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">Période</th><th className="px-4 py-3">Contrat</th><th className="px-4 py-3">Heures</th>
-                <th className="px-4 py-3">Accidents avec / sans arrêt</th><th className="px-4 py-3">SPA / SOR</th><th className="px-4 py-3">PDF</th>
+                <th className="px-4 py-3">Période</th><th className="px-4 py-3">Contrat</th><th className="px-4 py-3">PDF</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -280,9 +279,6 @@ function Form6Reports() {
                 <tr key={item.id} className="text-xs">
                   <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatDate(item.periodeDebut)} – {formatDate(item.periodeFin)}</td>
                   <td className="px-4 py-3 text-slate-600">{contractNumbers.get(item.contractId) ?? "—"}</td>
-                  <td className="px-4 py-3 tabular-nums text-slate-700">{item.heuresTravaillees}</td>
-                  <td className="px-4 py-3 tabular-nums text-slate-700">{item.accidentsAvecArret} / {item.accidentsSansArret}</td>
-                  <td className="px-4 py-3 tabular-nums text-slate-700">{item.nbSpa ?? "—"} / {item.nbSor}</td>
                   <td className="px-4 py-3">
                     {item.pdfUrl ? (
                       <button type="button" onClick={() => void openPdf(item.id)} disabled={downloadingId === item.id} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
@@ -293,7 +289,7 @@ function Form6Reports() {
                   </td>
                 </tr>
               ))}
-              {!items.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">Aucun rapport journalier enregistré.</td></tr>}
+              {!items.length && <tr><td colSpan={3} className="px-4 py-10 text-center text-sm text-slate-400">Aucun rapport journalier enregistré.</td></tr>}
             </tbody>
           </table>
         </div>
