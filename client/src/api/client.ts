@@ -18,6 +18,8 @@ import type { AppUser } from "../types";
  */
 
 const BASE = ((import.meta.env?.VITE_API_URL as string | undefined) ?? "/api").replace(/\/+$/, "");
+const PDF_ARCHIVE_BASE = ((import.meta.env?.VITE_PDF_ARCHIVE_URL as string | undefined) ?? BASE).replace(/\/+$/, "");
+export const ADMIN_SESSION_STORAGE_KEY = "sor-admin-session";
 
 export type ApiErrorCode =
   | "NETWORK_ERROR"
@@ -70,14 +72,17 @@ export class ApiError extends Error {
 type Envelope<T> = { data: T; meta?: Record<string, unknown> };
 type ErrorBody = { error?: { code?: string; message?: string; details?: unknown } };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, base = BASE): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, {
+    response = await fetch(`${base}${path}`, {
       ...init,
       headers: {
         Accept: "application/json",
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(typeof sessionStorage !== "undefined" && sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY)
+          ? { Authorization: `Bearer ${sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY)}` }
+          : {}),
         ...(init?.headers ?? {}),
       },
     });
@@ -146,6 +151,25 @@ export interface SorCreateInput {
   correctiveAction: string | null;
 }
 
+export interface PublicSorSubmissionInput {
+  ref: string;
+  observedAt: string;
+  observerName: string;
+  responsibleName: string;
+  zone: string;
+  category: string;
+  riskLevel: string;
+  description: string;
+  immediateActionRequired: boolean;
+  personUnderstands: boolean;
+  rootCause: string;
+  causeClassification: string;
+  preventionAction: string;
+  actionOwner: string;
+  actionDate: string;
+  reportPdfBase64: string;
+}
+
 export interface ActionCreateInput {
   title: string;
   description: string | null;
@@ -182,22 +206,31 @@ export interface Form6SubmissionInput {
   contractId: string;
   periodeDebut: string;
   periodeFin: string;
-  heuresTravaillees: number;
-  accidentsAvecArret: number;
-  accidentsSansArret: number;
+  heuresTravaillees?: number;
+  accidentsAvecArret?: number;
+  accidentsSansArret?: number;
   tauxActionsAccident: number | null;
   nbSpa: number | null;
-  nbSor: number;
+  nbSor?: number;
   tauxActionsSor: number | null;
   tauxActionsEvaluations: number | null;
   observations: Record<string, string>;
   signatureImageUrl: string | null;
+  pdfUrl?: string | null;
 }
 
 export interface Form6SubmissionDTO extends Form6SubmissionInput {
   id: string;
   createdAt: string;
   pdfUrl: string | null;
+}
+
+export type Form6SubmissionSummaryDTO = Omit<Form6SubmissionDTO, "signatureImageUrl">;
+
+export interface ReportZoneOptionDTO {
+  sector: string;
+  unit: string;
+  location: string;
 }
 
 export interface AssessmentSavePayload {
@@ -218,7 +251,14 @@ export interface AssessmentSavePayload {
 const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) });
 
 export const api = {
+  adminLogin: (pin: string) => request<{ token: string }>("/auth/login", { method: "POST", ...json({ pin }) }),
+  adminSession: () => request<{ authenticated: boolean }>("/auth/session"),
+  adminLogout: () => request<{ authenticated: boolean }>("/auth/logout", { method: "POST" }),
   bootstrap: () => request<BootstrapPayload>("/bootstrap"),
+  listSors: () => request<SorObservation[]>("/sors"),
+  submitPublicSor: (input: PublicSorSubmissionInput) =>
+    request<{ id: string; ref: string; pdfUrl: string }>("/sors/public", { method: "POST", ...json(input) }),
+  getSorPdfUrl: (id: string) => request<{ signedUrl: string }>(`/sors/${encodeURIComponent(id)}/pdf`),
 
   createSor: (input: SorCreateInput) => request<SorObservation>("/sors", { method: "POST", ...json(input) }),
   updateSorStatus: (id: string, status: string) =>
@@ -242,10 +282,14 @@ export const api = {
   // session : la lecture est autorisée par la policy RLS `read anon` sur
   // `contracts` (voir `supabase/migrations/0002_formulaire6.sql`).
   listContracts: () => request<ContractDTO[]>("/contracts"),
+  listReportZoneOptions: () => request<ReportZoneOptionDTO[]>("/form6/zones"),
   getContract: (id: string) => request<ContractDTO>(`/contracts/${id}`),
+  uploadForm6Pdf: (input: { periodeDebut: string; pdfBase64: string }) =>
+    request<{ objectPath: string }>("/form6/pdf", { method: "POST", ...json(input) }, PDF_ARCHIVE_BASE),
   submitForm6: (input: Form6SubmissionInput) =>
-    request<Form6SubmissionDTO>("/form6", { method: "POST", ...json(input) }),
-  listForm6Submissions: () => request<Form6SubmissionDTO[]>("/form6"),
+    request<{ saved: boolean }>("/form6", { method: "POST", ...json(input) }),
+  listForm6Submissions: () => request<Form6SubmissionSummaryDTO[]>("/form6"),
+  getForm6PdfUrl: (id: string) => request<{ signedUrl: string }>(`/form6/${encodeURIComponent(id)}/pdf`),
 };
 
 /** Convertit une erreur inconnue en ApiError (pour les toasts). */

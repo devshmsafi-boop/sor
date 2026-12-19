@@ -1,21 +1,20 @@
 import type { PostgrestClient } from "../db/client";
+import { randomUUID } from "node:crypto";
 import { DbError } from "../db/errors";
 import { TABLE } from "../db/schema";
 import type {
   ActionRow,
   AssessmentRow,
   AssessmentScoreRow,
-  Form6SubmissionRow,
   SorRow,
   TrainingAttendanceRow,
   TrainingRow,
 } from "../db/schema";
-import { mapAction, mapForm6Submission, mapSor } from "../domain/map";
+import { mapAction, mapSor } from "../domain/map";
 import {
   contractExists,
   loadActionById,
   loadAssessmentById,
-  loadForm6SubmissionRowById,
   loadSorById,
   loadTrainingById,
   teamExists,
@@ -92,6 +91,55 @@ export interface SorInput {
   rootCause?: string | null;
   correctiveAction?: string | null;
   status?: string;
+}
+
+export interface PublicSorInput {
+  ref?: string;
+  observedAt: string;
+  observerName: string;
+  responsibleName: string;
+  zone: string;
+  category: string;
+  riskLevel: string;
+  description: string;
+  immediateActionRequired: boolean;
+  personUnderstands: boolean;
+  rootCause: string;
+  causeClassification: string;
+  preventionAction: string;
+  actionOwner: string;
+  actionDate: string;
+  pdfUrl: string;
+}
+
+export async function createPublicSorSubmission(db: PostgrestClient, input: PublicSorInput) {
+  const ref = input.ref?.trim() || `SOR-${new Date(input.observedAt).getFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`;
+  await db.insertMinimal(TABLE.sors, {
+    ref,
+    observed_at: input.observedAt,
+    observer_name: input.observerName,
+    team_id: null,
+    observer_id: null,
+    employee_id: null,
+    zone: input.zone,
+    category: input.category,
+    type: "Improvement",
+    risk_level: input.riskLevel,
+    description: input.description,
+    immediate_action: input.immediateActionRequired ? "Oui" : "Non",
+    root_cause: input.rootCause,
+    corrective_action: input.preventionAction,
+    cause_classification: input.causeClassification,
+    report_details: {
+      personUnderstands: input.personUnderstands,
+      responsibleName: input.responsibleName,
+      actionOwner: input.actionOwner,
+      actionDate: input.actionDate,
+    },
+    pdf_url: input.pdfUrl,
+    status: "Open",
+  });
+  return { ref };
 }
 
 export async function createSor(db: PostgrestClient, input: SorInput) {
@@ -397,12 +445,12 @@ export interface Form6SubmissionInput {
   contractId: string;
   periodeDebut: string;
   periodeFin: string;
-  heuresTravaillees: number;
-  accidentsAvecArret: number;
-  accidentsSansArret: number;
+  heuresTravaillees?: number;
+  accidentsAvecArret?: number;
+  accidentsSansArret?: number;
   tauxActionsAccident?: number | null;
   nbSpa?: number | null;
-  nbSor: number;
+  nbSor?: number;
   tauxActionsSor?: number | null;
   tauxActionsEvaluations?: number | null;
   observations?: Record<string, string>;
@@ -417,13 +465,13 @@ export interface Form6SubmissionInput {
  * `supabase/migrations/0002_formulaire6.sql`. Le serveur n'élève aucun
  * privilège de son côté.
  */
-export async function createForm6Submission(db: PostgrestClient, input: Form6SubmissionInput) {
+export async function createForm6Submission(db: PostgrestClient, input: Form6SubmissionInput): Promise<void> {
   if (!(await contractExists(db, input.contractId))) {
     throw new DbError("DB_CONSTRAINT_VIOLATION", "Le contrat référencé n'existe pas dans la base.", 422, {
       code: "UNKNOWN_CONTRACT",
     });
   }
-  const rows = await db.insert<Form6SubmissionRow>(TABLE.form6Submissions, {
+  await db.insertMinimal(TABLE.form6Submissions, {
     contract_id: input.contractId,
     periode_debut: input.periodeDebut,
     periode_fin: input.periodeFin,
@@ -439,11 +487,4 @@ export async function createForm6Submission(db: PostgrestClient, input: Form6Sub
     signature_image_url: input.signatureImageUrl || null,
     pdf_url: input.pdfUrl || null,
   });
-  const row = rows[0];
-  if (!row) {
-    throw new DbError("DB_UPSTREAM_ERROR", "La base n'a retourné aucune ligne après insertion.", 502);
-  }
-  const stored = await loadForm6SubmissionRowById(db, row.id);
-  if (!stored) throw new DbError("DB_UPSTREAM_ERROR", "Soumission introuvable après insertion.", 502);
-  return mapForm6Submission(stored);
 }

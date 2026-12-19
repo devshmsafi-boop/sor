@@ -32,6 +32,7 @@ export const TABLE = {
   trainingAttendance: "training_attendance",
   contracts: "contracts",
   form6Submissions: "form6_submissions",
+  reportZoneOptions: "report_zone_options",
 } as const;
 
 /** Colonnes lues (ordre stable, utilisé pour les `select=` PostgREST). */
@@ -41,7 +42,7 @@ export const SELECT = {
   employees:
     "id,badge,full_name,job_title,team_id,supervisor_id,department,hired_at,status,productivity,quality,behavior,hse,teamwork,trend,evaluation_coverage",
   sors:
-    "id,ref,observed_at,observer_id,employee_id,team_id,zone,category,type,risk_level,description,immediate_action,root_cause,corrective_action,status,validated_by,validated_at,created_at",
+    "id,ref,observed_at,observer_id,observer:employees!sor_observations_observer_id_fkey(full_name),observer_name,employee_id,team_id,zone,category,type,risk_level,description,immediate_action,root_cause,corrective_action,cause_classification,report_details,pdf_url,status,validated_by,validated_at,created_at",
   actions: "id,ref,title,description,sor_id,team_id,owner_id,priority,created_at,due_date,status,progress",
   assessments:
     "id,ref,employee_id,evaluator_id,period,status,overall,strengths,improvements,recommended_actions,employee_feedback,justification,submitted_at,created_at",
@@ -52,6 +53,7 @@ export const SELECT = {
   contracts: "id,numero_contrat,libelle,chef_de_projet,entreprise,duree_travaux,frequence_suivi,created_at",
   form6Submissions:
     "id,contract_id,periode_debut,periode_fin,heures_travaillees,accidents_avec_arret,accidents_sans_arret,taux_actions_accident,nb_spa,nb_sor,taux_actions_sor,taux_actions_evaluations,observations,signature_image_url,pdf_url,created_at",
+  reportZoneOptions: "id,sector,unit,location,sort_order",
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -100,8 +102,10 @@ export interface SorRow {
   ref: string;
   observed_at: string;
   observer_id: string | null;
+  observer: { full_name: string } | null;
+  observer_name: string | null;
   employee_id: string | null;
-  team_id: string;
+  team_id: string | null;
   zone: string;
   category: string;
   type: string;
@@ -110,6 +114,9 @@ export interface SorRow {
   immediate_action: string;
   root_cause: string | null;
   corrective_action: string | null;
+  cause_classification: string | null;
+  report_details: Record<string, string | boolean> | null;
+  pdf_url: string | null;
   status: string;
   validated_by: string | null;
   validated_at: string | null;
@@ -198,6 +205,14 @@ export interface ContractRow {
  * HSE). `observations` porte les commentaires libres par indicateur, saisis
  * dans le formulaire public ; `jsonb` côté base, objet arbitraire ici.
  */
+export interface ReportZoneOptionRow {
+  id: number;
+  sector: string;
+  unit: string;
+  location: string;
+  sort_order: number;
+}
+
 export interface Form6SubmissionRow {
   id: string;
   contract_id: string;
@@ -216,6 +231,8 @@ export interface Form6SubmissionRow {
   pdf_url: string | null;
   created_at: string;
 }
+
+export type Form6SubmissionSummaryRow = Omit<Form6SubmissionRow, "signature_image_url">;
 
 /* ------------------------------------------------------------------ */
 /* Valeurs autorisées par les contraintes CHECK du schéma              */

@@ -1,362 +1,342 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, FileDown, Hexagon, Loader2 } from "lucide-react";
-import { Button, Field, Input, Textarea } from "../components/ui/primitives";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, FileDown, Loader2, Plus, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button, Field, Input, Select, Textarea } from "../components/ui/primitives";
 import { SignaturePad } from "./components/SignaturePad";
 import { generateFormulaire6Pdf } from "./pdf/generateFormulaire6Pdf";
-import { api, ApiError, type ContractDTO } from "../api/client";
+import svnLogoDataUrl from "./pdf/svn-logo.webp?inline";
+import { api, ApiError, type ContractDTO, type ReportZoneOptionDTO } from "../api/client";
+import {
+  DAILY_HSE_INDICATORS,
+  REPORT_DAYS,
+  type DailyIndicatorEntry,
+  type DailyReportData,
+  type EquipmentEntry,
+  type SensibilisationEntry,
+  type UndesiredEventEntry,
+  type WasteEntry,
+} from "./dailyReportModel";
 
-/**
- * Les 8 indicateurs du Formulaire n°6, dans l'ordre exact du tableau de
- * l'Annexe S-HSE-27. `nullable: true` reproduit les cases où le PDF de
- * référence porte « NA » (ex. aucun accident sur la période) : le champ
- * reste vide par défaut plutôt que pré-rempli à 0.
- */
-const INDICATOR_FIELDS = [
-  { key: "heuresTravaillees", label: "Nombre des heures travaillées (Heures/Homme)", nullable: false },
-  { key: "accidentsAvecArret", label: "Nombre d'accident avec arrêt d'activité", nullable: false },
-  { key: "accidentsSansArret", label: "Nombre d'accident sans arrêt d'activité", nullable: false },
-  {
-    key: "tauxActionsAccident",
-    label: "Taux de réalisation des actions issues des analyses d'accident (%)",
-    nullable: true,
-  },
-  { key: "nbSpa", label: "Nombre des SPA réalisées", nullable: true },
-  { key: "nbSor", label: "Nombre des SOR réalisées", nullable: false },
-  { key: "tauxActionsSor", label: "Taux de réalisation des actions issues des SOR (%)", nullable: true },
-  {
-    key: "tauxActionsEvaluations",
-    label: "Taux de réalisation des actions issues des évaluations périodiques du CP et HSE OCP (%)",
-    nullable: true,
-  },
-] as const;
+const WASTE_ROWS: WasteEntry[] = [
+  { type: "Déchets ménagers", nature: "Déchets ménagers", binColor: "Benne verte", quantity: "", observation: "" },
+  { type: "Déchets industriels banals (DIB)", nature: "Plastiques", binColor: "Benne bleue", quantity: "", observation: "" },
+  { type: "Déchets industriels banals (DIB)", nature: "Carton, papiers", binColor: "Benne jaune", quantity: "", observation: "" },
+];
 
-type IndicatorKey = (typeof INDICATOR_FIELDS)[number]["key"];
-
-interface IndicatorEntry {
-  valeur: string;
-  observation: string;
+function createDailyReport(): DailyReportData {
+  return {
+    sector: "",
+    unit: "",
+    location: "",
+    sensibilisations: REPORT_DAYS.map((day) => ({ day, theme: "", participants: "", minutes: "", comments: "" })),
+    indicateurs: DAILY_HSE_INDICATORS.map((label) => ({ label, daily: REPORT_DAYS.map(() => ""), observation: "" })),
+    evenements: [{ zone: "", description: "", hour: "", immediateActions: "" }],
+    dechets: WASTE_ROWS.map((row) => ({ ...row })),
+    engins: [{ designation: "", condition: "", zone: "", observation: "" }],
+  };
 }
 
-type IndicatorState = Record<IndicatorKey, IndicatorEntry>;
-
-function emptyIndicators(): IndicatorState {
-  return INDICATOR_FIELDS.reduce((acc, f) => {
-    acc[f.key] = { valeur: "", observation: "" };
-    return acc;
-  }, {} as IndicatorState);
+function dateLabel(value: string) {
+  if (!value) return "—";
+  return new Date(`${value}T00:00:00`).toLocaleDateString("fr-FR");
 }
 
-type LoadState = "loading" | "ready" | "error";
-type SubmitState = "idle" | "submitting" | "success" | "error";
+function rowTotal(values: string[]) {
+  return values.reduce((sum, value) => sum + (Number(value) || 0), 0);
+}
+
+function displayTotal(values: string[]) {
+  return values.every((value) => !value.trim()) ? "" : String(rowTotal(values));
+}
+
+function CompactInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={`h-8 w-full min-w-16 rounded border border-line bg-white px-2 text-[12px] text-ink focus:border-brand focus:outline-none ${props.className ?? ""}`} />;
+}
+
+function CompactTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} className={`min-h-8 w-full min-w-24 resize-y rounded border border-line bg-white px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none ${props.className ?? ""}`} />;
+}
+
+function ReportSection({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-lg border border-[#a6b69d] bg-white shadow-sm">
+      <div className="flex min-h-9 items-center justify-between gap-3 border-b border-[#a6b69d] bg-[#e7efdf] px-3 py-2">
+        <h2 className="text-[13px] font-semibold text-[#263328]">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const tableClass = "w-full min-w-[820px] border-collapse text-left text-[11px]";
+const thClass = "border border-[#a6b69d] bg-[#f6f8f3] px-2 py-2 text-center font-semibold text-[#354238]";
+const tdClass = "border border-[#c8d0c4] px-2 py-1.5 align-middle";
 
 export default function Formulaire6Page() {
-  const [loadState, setLoadState] = useState<LoadState>("loading");
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [contracts, setContracts] = useState<ContractDTO[]>([]);
-  const [contractId, setContractId] = useState<string>("");
-
+  const [contractId, setContractId] = useState("");
+  const [contractsLoaded, setContractsLoaded] = useState(false);
+  const [zoneOptions, setZoneOptions] = useState<ReportZoneOptionDTO[]>([]);
+  const [zoneLoadError, setZoneLoadError] = useState("");
   const [periodeDebut, setPeriodeDebut] = useState("");
   const [periodeFin, setPeriodeFin] = useState("");
-  const [indicators, setIndicators] = useState<IndicatorState>(emptyIndicators);
+  const [report, setReport] = useState<DailyReportData>(createDailyReport);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
-
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submitState, setSubmitState] = useState<SubmitState>("idle");
+  const [submitState, setSubmitState] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [storagePath, setStoragePath] = useState<string | null>(null);
+  const selectedContract = useMemo(() => contracts.find((contract) => contract.id === contractId) ?? null, [contracts, contractId]);
+  const sectorOptions = useMemo(() => [...new Set(zoneOptions.map((option) => option.sector))], [zoneOptions]);
+  const unitOptions = useMemo(() => [...new Set(zoneOptions.filter((option) => option.sector === report.sector).map((option) => option.unit))], [report.sector, zoneOptions]);
+  const locationOptions = useMemo(() => zoneOptions.filter((option) => option.sector === report.sector && option.unit === report.unit).map((option) => option.location), [report.sector, report.unit, zoneOptions]);
 
-  // Le bloc contrat (Contrat N° / Libellé / Chef de projet / Entreprise /
-  // Durée / Fréquence) est toujours chargé depuis la base, jamais saisi à
-  // la main : on liste les contrats disponibles (lecture publique, policy
-  // RLS `read anon`) et on sélectionne celui concerné par ce rapport.
   useEffect(() => {
     let active = true;
-    api
-      .listContracts()
-      .then((list) => {
-        if (!active) return;
-        setContracts(list);
-        if (list.length === 1) setContractId(list[0].id);
-        setLoadState("ready");
-      })
-      .catch((err) => {
-        if (!active) return;
-        const apiErr = err instanceof ApiError ? err : null;
-        setLoadError(apiErr?.userMessage ?? "Impossible de charger la liste des contrats.");
-        setLoadState("error");
-      });
-    return () => {
-      active = false;
-    };
+    Promise.allSettled([api.listContracts(), api.listReportZoneOptions()]).then(([contractResult, zoneResult]) => {
+      if (!active) return;
+      if (contractResult.status === "fulfilled") {
+        setContracts(contractResult.value);
+        if (contractResult.value.length === 1) setContractId(contractResult.value[0].id);
+      }
+      if (zoneResult.status === "fulfilled") setZoneOptions(zoneResult.value);
+      else setZoneLoadError(zoneResult.reason instanceof ApiError ? zoneResult.reason.userMessage : "Impossible de charger les secteurs et les zones. Appliquez la migration SQL 0004.");
+      setContractsLoaded(true);
+    });
+    return () => { active = false; };
   }, []);
 
-  const selectedContract = useMemo(
-    () => contracts.find((c) => c.id === contractId) ?? null,
-    [contracts, contractId]
-  );
-
-  function updateIndicator(key: IndicatorKey, patch: Partial<IndicatorEntry>) {
-    setIndicators((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+  function updateSensibilisation(index: number, patch: Partial<SensibilisationEntry>) {
+    setReport((current) => ({ ...current, sensibilisations: current.sensibilisations.map((row, i) => i === index ? { ...row, ...patch } : row) }));
   }
 
-  function parseNumberField(key: IndicatorKey, nullable: boolean): number | null {
-    const raw = indicators[key].valeur.trim();
-    if (!raw) return nullable ? null : NaN;
-    const n = Number(raw.replace(",", "."));
-    return Number.isFinite(n) ? n : NaN;
+  function updateIndicator(index: number, patch: Partial<DailyIndicatorEntry>) {
+    setReport((current) => ({ ...current, indicateurs: current.indicateurs.map((row, i) => i === index ? { ...row, ...patch } : row) }));
   }
 
-  function validate(): Record<string, string> {
+  function updateIndicatorDay(index: number, dayIndex: number, value: string) {
+    setReport((current) => ({
+      ...current,
+      indicateurs: current.indicateurs.map((row, i) => i === index ? { ...row, daily: row.daily.map((entry, j) => j === dayIndex ? value : entry) } : row),
+    }));
+  }
+
+  function updateEvent(index: number, patch: Partial<UndesiredEventEntry>) {
+    setReport((current) => ({ ...current, evenements: current.evenements.map((row, i) => i === index ? { ...row, ...patch } : row) }));
+  }
+
+  function updateWaste(index: number, patch: Partial<WasteEntry>) {
+    setReport((current) => ({ ...current, dechets: current.dechets.map((row, i) => i === index ? { ...row, ...patch } : row) }));
+  }
+
+  function updateEquipment(index: number, patch: Partial<EquipmentEntry>) {
+    setReport((current) => ({ ...current, engins: current.engins.map((row, i) => i === index ? { ...row, ...patch } : row) }));
+  }
+
+  function validate() {
     const errors: Record<string, string> = {};
-    if (!contractId) errors.contractId = "Sélectionnez le contrat concerné.";
     if (!periodeDebut) errors.periodeDebut = "Date de début requise.";
     if (!periodeFin) errors.periodeFin = "Date de fin requise.";
-    if (periodeDebut && periodeFin && periodeFin < periodeDebut) {
-      errors.periodeFin = "La fin de période ne peut pas précéder le début.";
-    }
-    for (const f of INDICATOR_FIELDS) {
-      const n = parseNumberField(f.key, f.nullable);
-      if (Number.isNaN(n)) {
-        errors[f.key] = f.nullable
-          ? "Valeur numérique invalide (laisser vide si non applicable)."
-          : "Valeur numérique obligatoire.";
-      }
-    }
-    if (!signatureDataUrl) errors.signature = "La signature est obligatoire avant génération du PDF.";
+    if (periodeDebut && periodeFin && periodeFin < periodeDebut) errors.periodeFin = "La date de fin doit être postérieure à la date de début.";
+    if (!report.sector) errors.sector = "Sélectionnez un secteur.";
+    if (!report.unit) errors.unit = "Sélectionnez une unité.";
+    if (!report.location) errors.location = "Sélectionnez un emplacement.";
+    if (contracts.length > 1 && !contractId) errors.contractId = "Sélectionnez le contrat concerné.";
+    if (!signatureDataUrl) errors.signature = "Le visa du chef de chantier / représentant du contractant est requis.";
     return errors;
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
     const errors = validate();
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0 || !selectedContract) return;
+    if (Object.keys(errors).length) return;
 
     setSubmitState("submitting");
     setSubmitError(null);
-
-    const observations = INDICATOR_FIELDS.reduce((acc, f) => {
-      if (indicators[f.key].observation.trim()) acc[f.key] = indicators[f.key].observation.trim();
-      return acc;
-    }, {} as Record<string, string>);
-
+    setStoragePath(null);
+    let objectPath: string | null = null;
+    const reportDetails = { dailyReport: JSON.stringify(report) };
     try {
-      await api.submitForm6({
-        contractId: selectedContract.id,
-        periodeDebut,
-        periodeFin,
-        heuresTravaillees: parseNumberField("heuresTravaillees", false) as number,
-        accidentsAvecArret: parseNumberField("accidentsAvecArret", false) as number,
-        accidentsSansArret: parseNumberField("accidentsSansArret", false) as number,
-        tauxActionsAccident: parseNumberField("tauxActionsAccident", true),
-        nbSpa: parseNumberField("nbSpa", true),
-        nbSor: parseNumberField("nbSor", false) as number,
-        tauxActionsSor: parseNumberField("tauxActionsSor", true),
-        tauxActionsEvaluations: parseNumberField("tauxActionsEvaluations", true),
-        observations,
-        signatureImageUrl: signatureDataUrl,
-      });
+      const doc = generateFormulaire6Pdf({ periodeDebut, periodeFin, report, signatureDataUrl: signatureDataUrl ?? "" });
+      const pdfBase64 = doc.output("datauristring").split(",")[1];
+      const contractNumber = selectedContract?.numeroContrat ?? "SVN";
+      doc.save(`Rapport-journalier-${contractNumber}-${periodeDebut}.pdf`);
+      const archived = await api.uploadForm6Pdf({ periodeDebut, pdfBase64 });
+      objectPath = archived.objectPath;
+      setStoragePath(objectPath);
 
-      const doc = generateFormulaire6Pdf({
-        contrat: {
-          numeroContrat: selectedContract.numeroContrat,
-          libelle: selectedContract.libelle,
-          chefDeProjet: selectedContract.chefDeProjet,
-          entreprise: selectedContract.entreprise,
-          dureeTravaux: selectedContract.dureeTravaux,
-          frequenceSuivi: selectedContract.frequenceSuivi,
-        },
-        periodeDebut,
-        periodeFin,
-        indicateurs: {
-          heuresTravaillees: { valeur: indicators.heuresTravaillees.valeur, observation: indicators.heuresTravaillees.observation },
-          accidentsAvecArret: { valeur: indicators.accidentsAvecArret.valeur, observation: indicators.accidentsAvecArret.observation },
-          accidentsSansArret: { valeur: indicators.accidentsSansArret.valeur, observation: indicators.accidentsSansArret.observation },
-          tauxActionsAccident: { valeur: indicators.tauxActionsAccident.valeur || "NA", observation: indicators.tauxActionsAccident.observation },
-          nbSpa: { valeur: indicators.nbSpa.valeur || "NA", observation: indicators.nbSpa.observation },
-          nbSor: { valeur: indicators.nbSor.valeur, observation: indicators.nbSor.observation },
-          tauxActionsSor: { valeur: indicators.tauxActionsSor.valeur || "NA", observation: indicators.tauxActionsSor.observation },
-          tauxActionsEvaluations: {
-            valeur: indicators.tauxActionsEvaluations.valeur || "NA",
-            observation: indicators.tauxActionsEvaluations.observation,
-          },
-        },
-        signatureDataUrl: signatureDataUrl ?? "",
-      });
-      doc.save(`Formulaire-n6-${selectedContract.numeroContrat}-${periodeDebut}.pdf`);
-
+      if (contractId) {
+        const sumIndicator = (label: string) => rowTotal(report.indicateurs.find((indicator) => indicator.label === label)?.daily ?? []);
+        await api.submitForm6({
+          contractId,
+          periodeDebut,
+          periodeFin,
+          tauxActionsAccident: null,
+          nbSpa: null,
+          nbSor: sumIndicator("Nombre total de SOR"),
+          tauxActionsSor: null,
+          tauxActionsEvaluations: null,
+          observations: reportDetails,
+          signatureImageUrl: signatureDataUrl,
+          pdfUrl: objectPath,
+        });
+      }
       setSubmitState("success");
-    } catch (err) {
-      const apiErr = err instanceof ApiError ? err : null;
-      setSubmitError(apiErr?.userMessage ?? "Échec de l'envoi du formulaire.");
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : null;
+      setSubmitError(apiError ? objectPath ? `PDF archivé, mais rapport non enregistré : ${apiError.userMessage}` : `PDF généré mais non archivé : ${apiError.userMessage}` : "Échec de la génération du PDF.");
       setSubmitState("error");
     }
   }
 
   if (submitState === "success") {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-center">
+      <main className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-center">
         <CheckCircle2 className="h-10 w-10 text-ok" />
-        <p className="mt-3 text-[15px] font-semibold text-ink">Formulaire envoyé</p>
-        <p className="mt-1 max-w-sm text-[13px] text-ink2">
-          Le rapport a été enregistré et le PDF a été téléchargé. Vous pouvez fermer cette page ou en soumettre un
-          nouveau.
-        </p>
-        <Button className="mt-5" variant="secondary" onClick={() => window.location.reload()}>
-          Soumettre un nouveau rapport
-        </Button>
-      </div>
+        <p className="mt-3 text-[15px] font-semibold text-ink">Rapport journalier généré</p>
+        <p className="mt-1 max-w-sm text-[13px] text-ink2">PDF téléchargé et archivé dans le bucket PDF ({storagePath}){contractId ? " ; rapport enregistré dans le dashboard." : ". Aucun contrat lié : le rapport ne figure pas dans le dashboard."}</p>
+        <Button className="mt-5" variant="secondary" onClick={() => window.location.reload()}>Saisir un nouveau rapport</Button>
+      </main>
     );
   }
 
+  if (!contractsLoaded) {
+    return <main className="flex min-h-screen items-center justify-center gap-2 bg-bg text-[13px] text-ink2"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</main>;
+  }
+
+  if (zoneLoadError) {
+    return <main className="flex min-h-screen items-center justify-center bg-bg px-4"><p className="max-w-xl rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{zoneLoadError}</p></main>;
+  }
+
+  const reportZone = [report.unit, report.location].filter(Boolean).join(" — ");
+
   return (
-    <div className="flex min-h-screen flex-col items-center bg-bg px-4 py-10">
-      <div className="mb-6 flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#12784f] ring-1 ring-inset ring-white/20">
-          <Hexagon className="h-5 w-5 text-[#f7d574]" strokeWidth={2.3} />
-        </span>
-        <div>
-          <p className="text-[14px] font-semibold text-ink">Formulaire n°6 — Reporting des indicateurs HSE</p>
-          <p className="text-[12px] text-ink2">Annexe S-HSE-27 · OCP</p>
-        </div>
-      </div>
+    <main className="min-h-screen bg-[#f5f7f3] px-3 py-5 text-ink sm:px-5 sm:py-8">
+      <div className="mx-auto max-w-6xl space-y-4">
+        <Link to="/" className="inline-flex text-[12px] text-ink2 hover:text-ink">← Choisir un formulaire</Link>
+        <header className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border border-dashed border-[#83917b] bg-white px-3 py-2 sm:gap-5 sm:px-5">
+          <img src={svnLogoDataUrl} alt="Logo SVN" className="h-auto w-20 object-contain sm:w-28" />
+          <h1 className="text-center text-base font-bold sm:text-lg">Rapport Journalier</h1>
+          <div className="text-right text-[10px] leading-4 text-slate-700 sm:text-xs">IND_HSE_43_A<br />{dateLabel(periodeDebut || new Date().toISOString().slice(0, 10))}<br />Page 1 sur 1</div>
+        </header>
 
-      {loadState === "loading" && (
-        <div className="flex items-center gap-2 text-[13px] text-ink2">
-          <Loader2 className="h-4 w-4 animate-spin" /> Chargement du contrat…
-        </div>
-      )}
-
-      {loadState === "error" && (
-        <div className="card w-full max-w-[720px] border-bad/40 bg-bad/10 px-5 py-4 text-[13px] text-bad">
-          {loadError}
-        </div>
-      )}
-
-      {loadState === "ready" && (
-        <form onSubmit={handleSubmit} className="w-full max-w-[720px] space-y-4">
-          {/* Bloc contrat — lecture seule, chargé depuis la base */}
-          <section className="card px-5 py-4">
-            <h2 className="mb-3 text-[13px] font-semibold text-ink">Contrat</h2>
-            {contracts.length > 1 ? (
-              <Field label="Contrat concerné par ce rapport" required error={fieldErrors.contractId}>
-                <select
-                  className="h-9 w-full rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-ink"
-                  value={contractId}
-                  onChange={(e) => setContractId(e.target.value)}
-                >
-                  <option value="">— Sélectionner —</option>
-                  {contracts.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numeroContrat} — {c.libelle}
-                    </option>
-                  ))}
-                </select>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {!contracts.length && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">Aucun contrat disponible : le PDF pourra être téléchargé et archivé, mais il ne sera pas ajouté au dashboard.</p>}
+          {contracts.length > 1 && (
+            <section className="rounded-lg border border-line bg-white p-4">
+              <Field label="Contrat concerné" required error={fieldErrors.contractId}>
+                <Select value={contractId} onChange={(event) => setContractId(event.target.value)}>
+                  <option value="">Sélectionner un contrat</option>
+                  {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.numeroContrat} — {contract.libelle}</option>)}
+                </Select>
               </Field>
-            ) : contracts.length === 0 ? (
-              <p className="text-[13px] text-ink2">
-                Aucun contrat n'est encore enregistré. Contactez l'administrateur pour qu'il en crée un avant de
-                soumettre ce formulaire.
-              </p>
-            ) : null}
-
-            {selectedContract && (
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
-                <div>
-                  <dt className="text-ink3">Contrat N°</dt>
-                  <dd className="text-ink">{selectedContract.numeroContrat}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink3">Entreprise</dt>
-                  <dd className="text-ink">{selectedContract.entreprise}</dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-ink3">Libellé</dt>
-                  <dd className="text-ink">{selectedContract.libelle}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink3">Chef de projet</dt>
-                  <dd className="text-ink">{selectedContract.chefDeProjet}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink3">Durée des travaux</dt>
-                  <dd className="text-ink">{selectedContract.dureeTravaux}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink3">Fréquence de suivi</dt>
-                  <dd className="text-ink">{selectedContract.frequenceSuivi}</dd>
-                </div>
-              </dl>
-            )}
-          </section>
-
-          {/* Période */}
-          <section className="card px-5 py-4">
-            <h2 className="mb-3 text-[13px] font-semibold text-ink">Période</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Du" required error={fieldErrors.periodeDebut}>
-                <Input type="date" value={periodeDebut} onChange={(e) => setPeriodeDebut(e.target.value)} />
-              </Field>
-              <Field label="Au" required error={fieldErrors.periodeFin}>
-                <Input type="date" value={periodeFin} onChange={(e) => setPeriodeFin(e.target.value)} />
-              </Field>
-            </div>
-          </section>
-
-          {/* Indicateurs */}
-          <section className="card px-5 py-4">
-            <h2 className="mb-3 text-[13px] font-semibold text-ink">Indicateurs</h2>
-            <div className="space-y-3">
-              {INDICATOR_FIELDS.map((f) => (
-                <div key={f.key} className="rounded-[10px] border border-line p-3">
-                  <p className="mb-2 text-[12.5px] font-medium text-ink">
-                    {f.label}
-                    {!f.nullable && <span className="text-bad"> *</span>}
-                  </p>
-                  <div className="grid grid-cols-[120px_1fr] gap-2.5">
-                    <Field label="Valeur" error={fieldErrors[f.key]}>
-                      <Input
-                        inputMode="decimal"
-                        placeholder={f.nullable ? "NA" : "0"}
-                        value={indicators[f.key].valeur}
-                        onChange={(e) => updateIndicator(f.key, { valeur: e.target.value })}
-                      />
-                    </Field>
-                    <Field label="Observations" hint={f.nullable ? "Laisser vide si non applicable (NA)." : undefined}>
-                      <Textarea
-                        rows={1}
-                        value={indicators[f.key].observation}
-                        onChange={(e) => updateIndicator(f.key, { observation: e.target.value })}
-                      />
-                    </Field>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Signature */}
-          <section className="card px-5 py-4">
-            <h2 className="mb-3 text-[13px] font-semibold text-ink">Signature</h2>
-            <SignaturePad onChange={setSignatureDataUrl} error={fieldErrors.signature} />
-          </section>
-
-          {submitError && (
-            <div className="rounded-[10px] border border-bad/40 bg-bad/10 px-3 py-2 text-[12.5px] text-bad">
-              {submitError}
-            </div>
+            </section>
           )}
 
-          <Button
-            type="submit"
-            variant="primary"
-            className="w-full"
-            disabled={submitState === "submitting" || contracts.length === 0}
-          >
-            <FileDown className="h-4 w-4" />
-            {submitState === "submitting" ? "Envoi en cours…" : "Générer le PDF et envoyer"}
+          <section className="rounded-lg border border-line bg-white p-4">
+            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1.2fr]">
+              <Field label="Date de début" required error={fieldErrors.periodeDebut}><Input type="date" value={periodeDebut} onChange={(event) => setPeriodeDebut(event.target.value)} /></Field>
+              <Field label="Date de fin" required error={fieldErrors.periodeFin}><Input type="date" value={periodeFin} onChange={(event) => setPeriodeFin(event.target.value)} /></Field>
+              <Field label="Secteur" required error={fieldErrors.sector}><Select value={report.sector} onChange={(event) => setReport((current) => ({ ...current, sector: event.target.value, unit: "", location: "" }))}><option value="">Choisir un secteur</option>{sectorOptions.map((sector) => <option key={sector} value={sector}>{sector}</option>)}</Select></Field>
+              <Field label="Unité" required error={fieldErrors.unit}><Select value={report.unit} disabled={!report.sector} onChange={(event) => setReport((current) => ({ ...current, unit: event.target.value, location: "" }))}><option value="">Choisir une unité</option>{unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</Select></Field>
+              <Field label="Emplacement" required error={fieldErrors.location}><Select value={report.location} disabled={!report.unit} onChange={(event) => setReport((current) => ({ ...current, location: event.target.value }))}><option value="">Choisir un emplacement</option>{locationOptions.map((location) => <option key={location} value={location}>{location}</option>)}</Select></Field>
+            </div>
+          </section>
+
+          <ReportSection title="Sensibilisations">
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr>{["Zone", "Jours", "Thèmes", "Nombre de participants", "Durée en min", "Commentaires"].map((label) => <th key={label} className={thClass}>{label}</th>)}</tr></thead>
+                <tbody>
+                  {report.sensibilisations.map((row, index) => (
+                    <tr key={row.day}>
+                      {index === 0 && <td rowSpan={report.sensibilisations.length} className={`${tdClass} text-center font-medium`}>{reportZone || "—"}</td>}
+                      <td className={`${tdClass} whitespace-nowrap text-center`}>{row.day}</td>
+                      <td className={tdClass}><CompactTextarea aria-label={`${row.day} thème`} rows={1} value={row.theme} onChange={(event) => updateSensibilisation(index, { theme: event.target.value })} /></td>
+                      <td className={tdClass}><CompactInput aria-label={`${row.day} participants`} inputMode="numeric" type="number" min="0" step="1" value={row.participants} onChange={(event) => updateSensibilisation(index, { participants: event.target.value })} /></td>
+                      <td className={tdClass}><CompactInput aria-label={`${row.day} durée en minutes`} inputMode="numeric" type="number" min="0" step="1" value={row.minutes} onChange={(event) => updateSensibilisation(index, { minutes: event.target.value })} /></td>
+                      <td className={tdClass}><CompactTextarea aria-label={`${row.day} commentaires`} rows={1} value={row.comments} onChange={(event) => updateSensibilisation(index, { comments: event.target.value })} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </ReportSection>
+
+          <ReportSection title="Indicateur HSE">
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th className={thClass}>Indicateur</th>{REPORT_DAYS.map((day, index) => <th key={`${day}-${index}`} className={thClass}>{day.slice(0, 1)}</th>)}<th className={thClass}>Total</th><th className={thClass}>Observations</th></tr></thead>
+                <tbody>
+                  {report.indicateurs.map((row, index) => (
+                    <tr key={row.label}>
+                      <td className={`${tdClass} min-w-48 font-medium`}>{row.label}</td>
+                      {row.daily.map((value, dayIndex) => <td key={dayIndex} className={tdClass}><CompactInput aria-label={`${row.label}, ${REPORT_DAYS[dayIndex]}`} inputMode="numeric" type="number" min="0" step="1" value={value} onChange={(event) => updateIndicatorDay(index, dayIndex, event.target.value)} className="min-w-12 px-1 text-center" /></td>)}
+                      <td className={`${tdClass} text-center font-semibold`}>{displayTotal(row.daily)}</td>
+                      <td className={tdClass}><CompactTextarea aria-label={`${row.label}, observations`} rows={1} value={row.observation} onChange={(event) => updateIndicator(index, { observation: event.target.value })} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </ReportSection>
+
+          <ReportSection title="Événements indésirables (incidents, presqu’accidents, accidents)" action={<Button type="button" size="sm" onClick={() => setReport((current) => ({ ...current, evenements: [...current.evenements, { zone: "", description: "", hour: "", immediateActions: "" }] }))}><Plus className="h-3.5 w-3.5" />Ajouter</Button>}>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr>{["Zone", "Description", "Heure", "Actions immédiates", ""].map((label, index) => <th key={index} className={thClass}>{label}</th>)}</tr></thead>
+                <tbody>{report.evenements.map((row, index) => <tr key={index}>
+                  <td className={tdClass}><CompactInput aria-label="Zone de l’événement" value={row.zone} onChange={(event) => updateEvent(index, { zone: event.target.value })} /></td>
+                  <td className={tdClass}><CompactTextarea aria-label="Description de l’événement" rows={1} value={row.description} onChange={(event) => updateEvent(index, { description: event.target.value })} /></td>
+                  <td className={tdClass}><CompactInput aria-label="Heure de l’événement" type="time" value={row.hour} onChange={(event) => updateEvent(index, { hour: event.target.value })} /></td>
+                  <td className={tdClass}><CompactTextarea aria-label="Actions immédiates" rows={1} value={row.immediateActions} onChange={(event) => updateEvent(index, { immediateActions: event.target.value })} /></td>
+                  <td className={tdClass}><button type="button" aria-label="Supprimer l’événement" disabled={report.evenements.length === 1} onClick={() => setReport((current) => ({ ...current, evenements: current.evenements.filter((_, i) => i !== index) }))} className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button></td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </ReportSection>
+
+          <ReportSection title="Déchets évacués">
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr>{["Type de déchets", "Nature des déchets", "Couleur de la benne", "Quantité évacuée", "Observations"].map((label) => <th key={label} className={thClass}>{label}</th>)}</tr></thead>
+                <tbody>{report.dechets.map((row, index) => <tr key={index}>
+                  <td className={tdClass}>{row.type}</td><td className={tdClass}>{row.nature}</td><td className={tdClass}>{row.binColor}</td>
+                  <td className={tdClass}><CompactInput aria-label={`${row.type}, quantité évacuée`} inputMode="decimal" type="number" min="0" step="any" value={row.quantity} onChange={(event) => updateWaste(index, { quantity: event.target.value })} /></td>
+                  <td className={tdClass}><CompactTextarea aria-label={`${row.type}, observations`} rows={1} value={row.observation} onChange={(event) => updateWaste(index, { observation: event.target.value })} /></td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </ReportSection>
+
+          <ReportSection title="Engins et matériels" action={<Button type="button" size="sm" onClick={() => setReport((current) => ({ ...current, engins: [...current.engins, { designation: "", condition: "", zone: "", observation: "" }] }))}><Plus className="h-3.5 w-3.5" />Ajouter</Button>}>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr>{["Désignation", "État", "Affectation / Zone", "Observations", ""].map((label, index) => <th key={index} className={thClass}>{label}</th>)}</tr></thead>
+                <tbody>{report.engins.map((row, index) => <tr key={index}>
+                  <td className={tdClass}><CompactInput aria-label="Désignation de l’engin" value={row.designation} onChange={(event) => updateEquipment(index, { designation: event.target.value })} /></td>
+                  <td className={tdClass}><Select aria-label="État de l’engin" value={row.condition} onChange={(event) => updateEquipment(index, { condition: event.target.value as EquipmentEntry["condition"] })}><option value="">—</option><option value="Bon">Bon</option><option value="En panne">En panne</option></Select></td>
+                  <td className={tdClass}><CompactInput aria-label="Affectation ou zone de l’engin" value={row.zone} onChange={(event) => updateEquipment(index, { zone: event.target.value })} /></td>
+                  <td className={tdClass}><CompactTextarea aria-label="Observations sur l’engin" rows={1} value={row.observation} onChange={(event) => updateEquipment(index, { observation: event.target.value })} /></td>
+                  <td className={tdClass}><button type="button" aria-label="Supprimer l’engin" disabled={report.engins.length === 1} onClick={() => setReport((current) => ({ ...current, engins: current.engins.filter((_, i) => i !== index) }))} className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button></td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </ReportSection>
+
+          <ReportSection title="Visa du chef de chantier / représentant du contractant">
+            <div className="p-4"><SignaturePad onChange={setSignatureDataUrl} error={fieldErrors.signature} signatureLabel="Signature du chef de chantier / représentant du contractant" height={120} /></div>
+          </ReportSection>
+
+          {submitError && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">{submitError}</div>}
+          <Button type="submit" variant="primary" className="w-full" disabled={submitState === "submitting"}>
+            {submitState === "submitting" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+            {submitState === "submitting" ? "Génération…" : "Générer le rapport PDF"}
           </Button>
         </form>
-      )}
-    </div>
+      </div>
+    </main>
   );
 }
