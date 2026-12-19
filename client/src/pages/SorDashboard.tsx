@@ -117,9 +117,9 @@ export default function SorDashboard() {
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800">HSE · SOR & FORMULAIRE N°6</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800">HSE · SOR & RAPPORT JOURNALIER</p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">Tableau de bord</h2>
-            <p className="mt-1 text-sm text-slate-500">Consultation des rapports SOR et des Formulaires n°6 archivés</p>
+            <p className="mt-1 text-sm text-slate-500">Consultation des rapports SOR et des rapports journaliers archivés</p>
           </div>
           <div className="grid min-w-[250px] grid-cols-3 gap-2">
             <Stat label="Rapports" value={sors.length} />
@@ -230,7 +230,7 @@ function Form6Reports() {
       })
       .catch((loadError) => {
         if (!active) return;
-        setError(loadError instanceof ApiError ? loadError.userMessage : "Impossible de charger les Formulaires n°6.");
+        setError(loadError instanceof ApiError ? loadError.userMessage : "Impossible de charger les rapports journaliers.");
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -259,13 +259,13 @@ function Form6Reports() {
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
         <div>
-          <h2 className="text-sm font-semibold text-slate-800">Rapports Formulaire n°6</h2>
+          <h2 className="text-sm font-semibold text-slate-800">Rapports journaliers</h2>
           <p className="mt-0.5 text-xs text-slate-500">{items.length} rapport{items.length === 1 ? "" : "s"} · PDF archivés</p>
         </div>
       </div>
       {error && <div className="border-b border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-700">{error}</div>}
       {loading ? (
-        <div className="flex min-h-24 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Chargement des Formulaires n°6…</div>
+        <div className="flex min-h-24 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Chargement des rapports journaliers…</div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left">
@@ -293,7 +293,7 @@ function Form6Reports() {
                   </td>
                 </tr>
               ))}
-              {!items.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">Aucun Formulaire n°6 enregistré.</td></tr>}
+              {!items.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">Aucun rapport journalier enregistré.</td></tr>}
             </tbody>
           </table>
         </div>

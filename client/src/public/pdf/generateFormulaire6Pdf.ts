@@ -195,9 +195,9 @@ function drawSignatureBlock(doc: jsPDF, y: number, signatureDataUrl: string): vo
  *  `doc.save(...)`, `doc.output("blob")`, etc. selon le besoin). */
 export function generateFormulaire6Pdf(data: Formulaire6PdfData): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-  doc.setProperties({ title: `Formulaire n6 - ${data.contrat.numeroContrat}` });
+  doc.setProperties({ title: `Rapport journalier - ${data.contrat.numeroContrat}` });
 
-  let y = drawOcpHeader(doc, "Formulaire n°6 : Reporting des principaux indicateurs HSE", data.pageLabel ?? "");
+  let y = drawOcpHeader(doc, "Rapport journalier des principaux indicateurs HSE", data.pageLabel ?? "");
 
   doc.setFont("helvetica", "bolditalic");
   doc.setFontSize(8.5);

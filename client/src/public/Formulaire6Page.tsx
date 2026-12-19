@@ -172,7 +172,7 @@ export default function Formulaire6Page() {
       });
       const dataUrl = doc.output("datauristring");
       const pdfBase64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-      doc.save(`Formulaire-n6-${contract.numeroContrat}-${periodeDebut}.pdf`);
+      doc.save(`Rapport-journalier-${contract.numeroContrat}-${periodeDebut}.pdf`);
       const archived = await api.uploadForm6Pdf({ periodeDebut, pdfBase64 });
       objectPath = archived.objectPath;
       setStoragePath(objectPath);
@@ -219,8 +219,8 @@ export default function Formulaire6Page() {
         </p>
         <p className="mt-1 max-w-sm text-[13px] text-ink2">
           {contractId
-            ? `Téléchargé, archivé dans le bucket PDF (${storagePath}) et enregistré dans form6_submissions.`
-            : `Téléchargé et enregistré dans le bucket PDF (${storagePath}). Aucun contrat lié n’étant disponible, la ligne n’a pas été insérée dans form6_submissions.`}
+            ? `Rapport téléchargé, archivé dans le bucket PDF (${storagePath}) et enregistré dans le tableau de bord.`
+            : `Rapport téléchargé et archivé dans le bucket PDF (${storagePath}). Aucun contrat lié n’étant disponible, il n’a pas été ajouté au tableau de bord.`}
         </p>
         <Button className="mt-5" variant="secondary" onClick={() => window.location.reload()}>
           Soumettre un nouveau rapport
@@ -233,7 +233,7 @@ export default function Formulaire6Page() {
     <div className="flex min-h-screen flex-col items-center bg-bg px-4 py-10">
       <div className="w-full max-w-[720px]">
         <Link to="/" className="mb-3 inline-flex text-[12px] text-ink2 hover:text-ink">← Choisir un formulaire</Link>
-        <PublicFormHeader title="Formulaire n°6 — Reporting des indicateurs HSE" subtitle="Annexe S-HSE-27 · OCP" />
+        <PublicFormHeader title="Rapport journalier HSE" subtitle="Annexe S-HSE-27 · OCP" />
       </div>
 
       {loadState === "loading" && (
@@ -270,7 +270,7 @@ export default function Formulaire6Page() {
               </Field>
             ) : contracts.length === 0 ? (
               <p className={`text-[13px] ${loadError ? "text-bad" : "text-ink2"}`}>
-                {loadError ?? "Aucun contrat lié disponible. Le PDF pourra être généré, mais la soumission ne sera pas inscrite dans form6_submissions."}
+                {loadError ?? "Aucun contrat lié disponible. Le rapport PDF pourra être généré, mais il ne sera pas ajouté au tableau de bord."}
               </p>
             ) : null}
 

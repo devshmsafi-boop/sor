@@ -5,8 +5,8 @@ import { PublicFormHeader } from "./components/PublicFormHeader";
 const choices = [
   {
     to: "/formulaire-n6",
-    title: "Formulaire n°6",
-    description: "Reporting périodique des indicateurs HSE et archivage PDF.",
+    title: "Rapport journalier",
+    description: "Rapport quotidien des indicateurs HSE avec archivage PDF.",
     icon: FileText,
   },
   {
