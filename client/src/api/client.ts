@@ -227,6 +227,12 @@ export interface Form6SubmissionDTO extends Form6SubmissionInput {
 
 export type Form6SubmissionSummaryDTO = Omit<Form6SubmissionDTO, "signatureImageUrl">;
 
+export interface ReportZoneOptionDTO {
+  sector: string;
+  unit: string;
+  location: string;
+}
+
 export interface AssessmentSavePayload {
   employeeId: string;
   evaluatorId: string | null;
@@ -276,6 +282,7 @@ export const api = {
   // session : la lecture est autorisée par la policy RLS `read anon` sur
   // `contracts` (voir `supabase/migrations/0002_formulaire6.sql`).
   listContracts: () => request<ContractDTO[]>("/contracts"),
+  listReportZoneOptions: () => request<ReportZoneOptionDTO[]>("/form6/zones"),
   getContract: (id: string) => request<ContractDTO>(`/contracts/${id}`),
   uploadForm6Pdf: (input: { periodeDebut: string; pdfBase64: string }) =>
     request<{ objectPath: string }>("/form6/pdf", { method: "POST", ...json(input) }, PDF_ARCHIVE_BASE),

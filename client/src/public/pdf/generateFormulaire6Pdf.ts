@@ -211,9 +211,10 @@ export function generateFormulaire6Pdf(data: Formulaire6PdfData): jsPDF {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.5);
   doc.setTextColor(DARK);
-  doc.text(`Date : ${formatDate(data.periodeDebut)}    au    ${formatDate(data.periodeFin)}`, LEFT + 20, y + 2.5);
-  doc.text(`Zone : ${data.report.zone || "—"}`, LEFT + CONTENT_WIDTH - 44, y + 2.5);
-  y += 5;
+  doc.text(`Date : ${formatDate(data.periodeDebut)}    au    ${formatDate(data.periodeFin)}`, LEFT + 3, y + 2.5);
+  doc.text(`Secteur : ${data.report.sector || "—"}`, LEFT + 110, y + 2.5);
+  doc.text(`Zone : ${[data.report.unit, data.report.location].filter(Boolean).join(" — ") || "—"}`, LEFT + 3, y + 7);
+  y += 9.5;
 
   const sensibilisations = data.report.sensibilisations.map((row) => [
     "",
@@ -223,7 +224,7 @@ export function generateFormulaire6Pdf(data: Formulaire6PdfData): jsPDF {
     row.minutes ? `${row.minutes} min` : "",
     row.comments,
   ]);
-  y = drawSensibilisationTable(doc, sensibilisations, data.report.zone, y, reportDate);
+  y = drawSensibilisationTable(doc, sensibilisations, [data.report.unit, data.report.location].filter(Boolean).join(" — "), y, reportDate);
 
   const indicatorRows = data.report.indicateurs.map((row) => [
     row.label,

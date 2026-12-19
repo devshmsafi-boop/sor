@@ -8,6 +8,7 @@ import type {
   EmployeeRow,
   Form6SubmissionRow,
   Form6SubmissionSummaryRow,
+  ReportZoneOptionRow,
   SorRow,
   SupervisorRow,
   TeamRow,
@@ -172,6 +173,14 @@ export async function loadContracts(db: PostgrestClient) {
     order: "numero_contrat.asc",
   });
   return rows.map(mapContract);
+}
+
+export async function loadReportZoneOptions(db: PostgrestClient) {
+  const rows = await db.select<ReportZoneOptionRow>(TABLE.reportZoneOptions, {
+    select: SELECT.reportZoneOptions,
+    order: "sort_order.asc",
+  });
+  return rows.map(({ sector, unit, location }) => ({ sector, unit, location }));
 }
 
 export async function loadContractById(db: PostgrestClient, id: string) {

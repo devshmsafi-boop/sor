@@ -5,7 +5,7 @@ import { Button, Field, Input, Select, Textarea } from "../components/ui/primiti
 import { SignaturePad } from "./components/SignaturePad";
 import { generateFormulaire6Pdf } from "./pdf/generateFormulaire6Pdf";
 import svnLogoDataUrl from "./pdf/svn-logo.webp?inline";
-import { api, ApiError, type ContractDTO } from "../api/client";
+import { api, ApiError, type ContractDTO, type ReportZoneOptionDTO } from "../api/client";
 import {
   DAILY_HSE_INDICATORS,
   REPORT_DAYS,
@@ -25,7 +25,9 @@ const WASTE_ROWS: WasteEntry[] = [
 
 function createDailyReport(): DailyReportData {
   return {
-    zone: "",
+    sector: "",
+    unit: "",
+    location: "",
     sensibilisations: REPORT_DAYS.map((day) => ({ day, theme: "", participants: "", minutes: "", comments: "" })),
     indicateurs: DAILY_HSE_INDICATORS.map((label) => ({ label, daily: REPORT_DAYS.map(() => ""), observation: "" })),
     evenements: [{ zone: "", description: "", hour: "", immediateActions: "" }],
@@ -75,6 +77,8 @@ export default function Formulaire6Page() {
   const [contracts, setContracts] = useState<ContractDTO[]>([]);
   const [contractId, setContractId] = useState("");
   const [contractsLoaded, setContractsLoaded] = useState(false);
+  const [zoneOptions, setZoneOptions] = useState<ReportZoneOptionDTO[]>([]);
+  const [zoneLoadError, setZoneLoadError] = useState("");
   const [periodeDebut, setPeriodeDebut] = useState("");
   const [periodeFin, setPeriodeFin] = useState("");
   const [report, setReport] = useState<DailyReportData>(createDailyReport);
@@ -84,17 +88,21 @@ export default function Formulaire6Page() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [storagePath, setStoragePath] = useState<string | null>(null);
   const selectedContract = useMemo(() => contracts.find((contract) => contract.id === contractId) ?? null, [contracts, contractId]);
+  const sectorOptions = useMemo(() => [...new Set(zoneOptions.map((option) => option.sector))], [zoneOptions]);
+  const unitOptions = useMemo(() => [...new Set(zoneOptions.filter((option) => option.sector === report.sector).map((option) => option.unit))], [report.sector, zoneOptions]);
+  const locationOptions = useMemo(() => zoneOptions.filter((option) => option.sector === report.sector && option.unit === report.unit).map((option) => option.location), [report.sector, report.unit, zoneOptions]);
 
   useEffect(() => {
     let active = true;
-    api.listContracts().then((items) => {
+    Promise.allSettled([api.listContracts(), api.listReportZoneOptions()]).then(([contractResult, zoneResult]) => {
       if (!active) return;
-      setContracts(items);
-      if (items.length === 1) setContractId(items[0].id);
-    }).catch(() => {
-      if (active) setContracts([]);
-    }).finally(() => {
-      if (active) setContractsLoaded(true);
+      if (contractResult.status === "fulfilled") {
+        setContracts(contractResult.value);
+        if (contractResult.value.length === 1) setContractId(contractResult.value[0].id);
+      }
+      if (zoneResult.status === "fulfilled") setZoneOptions(zoneResult.value);
+      else setZoneLoadError(zoneResult.reason instanceof ApiError ? zoneResult.reason.userMessage : "Impossible de charger les secteurs et les zones. Appliquez la migration SQL 0004.");
+      setContractsLoaded(true);
     });
     return () => { active = false; };
   }, []);
@@ -131,7 +139,9 @@ export default function Formulaire6Page() {
     if (!periodeDebut) errors.periodeDebut = "Date de début requise.";
     if (!periodeFin) errors.periodeFin = "Date de fin requise.";
     if (periodeDebut && periodeFin && periodeFin < periodeDebut) errors.periodeFin = "La date de fin doit être postérieure à la date de début.";
-    if (!report.zone.trim()) errors.zone = "Zone requise.";
+    if (!report.sector) errors.sector = "Sélectionnez un secteur.";
+    if (!report.unit) errors.unit = "Sélectionnez une unité.";
+    if (!report.location) errors.location = "Sélectionnez un emplacement.";
     if (contracts.length > 1 && !contractId) errors.contractId = "Sélectionnez le contrat concerné.";
     if (!signatureDataUrl) errors.signature = "Le visa du chef de chantier / représentant du contractant est requis.";
     return errors;
@@ -196,6 +206,12 @@ export default function Formulaire6Page() {
     return <main className="flex min-h-screen items-center justify-center gap-2 bg-bg text-[13px] text-ink2"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</main>;
   }
 
+  if (zoneLoadError) {
+    return <main className="flex min-h-screen items-center justify-center bg-bg px-4"><p className="max-w-xl rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{zoneLoadError}</p></main>;
+  }
+
+  const reportZone = [report.unit, report.location].filter(Boolean).join(" — ");
+
   return (
     <main className="min-h-screen bg-[#f5f7f3] px-3 py-5 text-ink sm:px-5 sm:py-8">
       <div className="mx-auto max-w-6xl space-y-4">
@@ -223,7 +239,9 @@ export default function Formulaire6Page() {
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1.2fr]">
               <Field label="Date de début" required error={fieldErrors.periodeDebut}><Input type="date" value={periodeDebut} onChange={(event) => setPeriodeDebut(event.target.value)} /></Field>
               <Field label="Date de fin" required error={fieldErrors.periodeFin}><Input type="date" value={periodeFin} onChange={(event) => setPeriodeFin(event.target.value)} /></Field>
-              <Field label="Zone" required error={fieldErrors.zone}><Input value={report.zone} onChange={(event) => setReport((current) => ({ ...current, zone: event.target.value }))} placeholder="Ex. MC" /></Field>
+              <Field label="Secteur" required error={fieldErrors.sector}><Select value={report.sector} onChange={(event) => setReport((current) => ({ ...current, sector: event.target.value, unit: "", location: "" }))}><option value="">Choisir un secteur</option>{sectorOptions.map((sector) => <option key={sector} value={sector}>{sector}</option>)}</Select></Field>
+              <Field label="Unité" required error={fieldErrors.unit}><Select value={report.unit} disabled={!report.sector} onChange={(event) => setReport((current) => ({ ...current, unit: event.target.value, location: "" }))}><option value="">Choisir une unité</option>{unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</Select></Field>
+              <Field label="Emplacement" required error={fieldErrors.location}><Select value={report.location} disabled={!report.unit} onChange={(event) => setReport((current) => ({ ...current, location: event.target.value }))}><option value="">Choisir un emplacement</option>{locationOptions.map((location) => <option key={location} value={location}>{location}</option>)}</Select></Field>
             </div>
           </section>
 
@@ -234,7 +252,7 @@ export default function Formulaire6Page() {
                 <tbody>
                   {report.sensibilisations.map((row, index) => (
                     <tr key={row.day}>
-                      {index === 0 && <td rowSpan={report.sensibilisations.length} className={`${tdClass} text-center font-medium`}>{report.zone || "—"}</td>}
+                      {index === 0 && <td rowSpan={report.sensibilisations.length} className={`${tdClass} text-center font-medium`}>{reportZone || "—"}</td>}
                       <td className={`${tdClass} whitespace-nowrap text-center`}>{row.day}</td>
                       <td className={tdClass}><CompactTextarea aria-label={`${row.day} thème`} rows={1} value={row.theme} onChange={(event) => updateSensibilisation(index, { theme: event.target.value })} /></td>
                       <td className={tdClass}><CompactInput aria-label={`${row.day} participants`} inputMode="numeric" type="number" min="0" step="1" value={row.participants} onChange={(event) => updateSensibilisation(index, { participants: event.target.value })} /></td>

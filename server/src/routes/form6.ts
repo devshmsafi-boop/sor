@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler, created, fail, ok } from "../lib/http";
 import { createForm6Submission } from "../repositories/write";
-import { loadForm6PdfPathById, loadForm6SubmissionById, loadForm6Submissions } from "../repositories/read";
+import { loadForm6PdfPathById, loadForm6SubmissionById, loadForm6Submissions, loadReportZoneOptions } from "../repositories/read";
 import { dbFrom, dbPublicFrom } from "./_db";
 import { createSignedReportPdfUrl, uploadForm6Pdf } from "../services/pdfStorage";
 
@@ -55,6 +55,14 @@ const form6InputSchema = z.object({
  * (page Reports ou équivalent) pour la liste / l'export Excel. Protégé par la
  * policy RLS `read authenticated` sur `form6_submissions`.
  */
+form6Router.get(
+  "/zones",
+  asyncHandler(async (_req, res) => {
+    const options = await loadReportZoneOptions(dbPublicFrom());
+    return ok(res, options, { count: options.length });
+  })
+);
+
 form6Router.get(
   "/",
   asyncHandler(async (req, res) => {

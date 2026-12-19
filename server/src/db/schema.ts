@@ -32,6 +32,7 @@ export const TABLE = {
   trainingAttendance: "training_attendance",
   contracts: "contracts",
   form6Submissions: "form6_submissions",
+  reportZoneOptions: "report_zone_options",
 } as const;
 
 /** Colonnes lues (ordre stable, utilisé pour les `select=` PostgREST). */
@@ -52,6 +53,7 @@ export const SELECT = {
   contracts: "id,numero_contrat,libelle,chef_de_projet,entreprise,duree_travaux,frequence_suivi,created_at",
   form6Submissions:
     "id,contract_id,periode_debut,periode_fin,heures_travaillees,accidents_avec_arret,accidents_sans_arret,taux_actions_accident,nb_spa,nb_sor,taux_actions_sor,taux_actions_evaluations,observations,signature_image_url,pdf_url,created_at",
+  reportZoneOptions: "id,sector,unit,location,sort_order",
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -203,6 +205,14 @@ export interface ContractRow {
  * HSE). `observations` porte les commentaires libres par indicateur, saisis
  * dans le formulaire public ; `jsonb` côté base, objet arbitraire ici.
  */
+export interface ReportZoneOptionRow {
+  id: number;
+  sector: string;
+  unit: string;
+  location: string;
+  sort_order: number;
+}
+
 export interface Form6SubmissionRow {
   id: string;
   contract_id: string;

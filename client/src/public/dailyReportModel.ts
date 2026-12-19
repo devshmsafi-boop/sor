@@ -53,7 +53,9 @@ export interface EquipmentEntry {
 }
 
 export interface DailyReportData {
-  zone: string;
+  sector: string;
+  unit: string;
+  location: string;
   sensibilisations: SensibilisationEntry[];
   indicateurs: DailyIndicatorEntry[];
   evenements: UndesiredEventEntry[];

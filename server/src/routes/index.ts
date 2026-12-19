@@ -29,7 +29,7 @@ apiRouter.use("/auth", authRouter);
 apiRouter.use("/health", healthRouter);
 apiRouter.use((req, res, next) => {
   if (
-    (req.method === "GET" && req.path === "/contracts") ||
+    (req.method === "GET" && (req.path === "/contracts" || req.path === "/form6/zones")) ||
     (req.method === "POST" &&
       (req.path === "/form6" || req.path === "/form6/pdf" || req.path === "/sors/public"))
   ) {
