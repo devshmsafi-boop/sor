@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { fail } from "./http";
+import { isStatelessTokenValid } from "./statelessToken";
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -32,6 +33,7 @@ export function createAdminSession(pin: string, clientIp: string): string | null
 
 export function isAdminSessionToken(token: string | null | undefined): boolean {
   if (!token) return false;
+  if (isStatelessTokenValid(token)) return true;
   const expiresAt = sessions.get(token);
   if (!expiresAt) return false;
   if (expiresAt <= Date.now()) {

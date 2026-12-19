@@ -3,9 +3,20 @@
   publish = "dist"
   functions = "netlify/functions"
 
-[build.environment]
-  NODE_VERSION = "22"
-  PNPM_VERSION = "12.21.0"
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/auth/login"
+  to = "/.netlify/functions/auth-login"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/auth/session"
+  to = "/.netlify/functions/auth-session"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/api/form6/pdf"
@@ -13,18 +24,8 @@
   status = 200
   force = true
 
-# SPA (hash routing) — une seule page à servir
 [[redirects]]
-  from = "/*"
-  to = "/index.html"
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
   status = 200
-
-# Les autres routes API de l'application restent hébergées par l'API Express
-# configurée via VITE_API_URL; cette fonction archive uniquement les PDF HSE.
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Frame-Options = "SAMEORIGIN"
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
+  force = true
