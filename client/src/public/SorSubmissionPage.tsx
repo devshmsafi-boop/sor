@@ -167,7 +167,7 @@ export default function SorSubmissionPage() {
           <div className="grid gap-3">
             <Field label="Action de prévention proposée" required><Textarea value={preventionAction} onChange={(event) => setPreventionAction(event.target.value)} rows={3} maxLength={2000} required /></Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Responsable de l’action" required><Input value={actionOwner} onChange={(event) => setActionOwner(event.target.value)} required maxLength={120} /></Field>
+              <Field label="Responsable de l’action"><Input value={actionOwner} onChange={(event) => setActionOwner(event.target.value)} maxLength={120} /></Field>
               <Field label="Date de réalisation" required><Input type="date" value={actionDate} onChange={(event) => setActionDate(event.target.value)} required /></Field>
             </div>
           </div>

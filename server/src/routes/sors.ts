@@ -22,7 +22,7 @@ const publicSorSchema = z.object({
   rootCause: z.string().trim().min(2).max(2000),
   causeClassification: z.string().trim().min(2).max(120),
   preventionAction: z.string().trim().min(2).max(2000),
-  actionOwner: z.string().trim().min(2).max(120),
+  actionOwner: z.string().trim().max(120).optional().default(""),
   actionDate: z.string().date(),
   reportPdfBase64: z.string().max(7_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
 });
