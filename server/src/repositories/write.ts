@@ -102,8 +102,8 @@ export interface PublicSorInput {
   category: string;
   riskLevel: string;
   description: string;
-  immediateActionRequired: boolean;
-  personUnderstands: boolean;
+  immediateActionRequired: boolean | null;
+  personUnderstands: boolean | null;
   rootCause: string;
   causeClassification: string;
   preventionAction: string;
@@ -126,7 +126,7 @@ export async function createPublicSorSubmission(db: PostgrestClient, input: Publ
     type: "Improvement",
     risk_level: input.riskLevel,
     description: input.description,
-    immediate_action: input.immediateActionRequired ? "Oui" : "Non",
+    immediate_action: input.immediateActionRequired === null ? "" : input.immediateActionRequired ? "Oui" : "Non",
     root_cause: input.rootCause,
     corrective_action: input.preventionAction,
     cause_classification: input.causeClassification,

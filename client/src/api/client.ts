@@ -153,20 +153,20 @@ export interface SorCreateInput {
 
 export interface PublicSorSubmissionInput {
   ref: string;
-  observedAt: string;
+  observedAt?: string;
   observerName: string;
   responsibleName: string;
   zone: string;
   category: string;
   riskLevel: string;
   description: string;
-  immediateActionRequired: boolean;
-  personUnderstands: boolean;
+  immediateActionRequired: boolean | null;
+  personUnderstands: boolean | null;
   rootCause: string;
   causeClassification: string;
   preventionAction: string;
   actionOwner: string;
-  actionDate: string;
+  actionDate?: string;
   reportPdfBase64: string;
 }
 
@@ -257,7 +257,7 @@ export const api = {
   bootstrap: () => request<BootstrapPayload>("/bootstrap"),
   listSors: () => request<SorObservation[]>("/sors"),
   submitPublicSor: (input: PublicSorSubmissionInput) =>
-    request<{ id: string; ref: string; pdfUrl: string }>("/sors/public", { method: "POST", ...json(input) }),
+    request<{ ref: string | null; pdfUrl: string; saved: boolean }>("/sors/public", { method: "POST", ...json(input) }),
   getSorPdfUrl: (id: string) => request<{ signedUrl: string }>(`/sors/${encodeURIComponent(id)}/pdf`),
 
   createSor: (input: SorCreateInput) => request<SorObservation>("/sors", { method: "POST", ...json(input) }),

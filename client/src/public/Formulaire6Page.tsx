@@ -93,6 +93,7 @@ export default function Formulaire6Page() {
   const [submitState, setSubmitState] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [storagePath, setStoragePath] = useState<string | null>(null);
+  const [reportSaved, setReportSaved] = useState(false);
   const selectedContract = useMemo(() => contracts.find((contract) => contract.id === contractId) ?? null, [contracts, contractId]);
   const sectorOptions = useMemo(() => [...new Set(zoneOptions.map((option) => option.sector))], [zoneOptions]);
   const unitOptions = useMemo(() => [...new Set(zoneOptions.filter((option) => option.sector === report.sector).map((option) => option.unit))], [report.sector, zoneOptions]);
@@ -142,16 +143,9 @@ export default function Formulaire6Page() {
 
   function validate() {
     const errors: Record<string, string> = {};
-    if (!periodeDebut) errors.periodeDebut = "Date de début requise.";
-    else if (!isValidDate(periodeDebut)) errors.periodeDebut = "Saisissez une date de début valide.";
-    if (!periodeFin) errors.periodeFin = "Date de fin requise.";
-    else if (!isValidDate(periodeFin)) errors.periodeFin = "Saisissez une date de fin valide.";
+    if (periodeDebut && !isValidDate(periodeDebut)) errors.periodeDebut = "Saisissez une date de début valide.";
+    if (periodeFin && !isValidDate(periodeFin)) errors.periodeFin = "Saisissez une date de fin valide.";
     if (isValidDate(periodeDebut) && isValidDate(periodeFin) && periodeFin < periodeDebut) errors.periodeFin = "La date de fin doit être postérieure à la date de début.";
-    if (!report.sector) errors.sector = "Sélectionnez un secteur.";
-    if (!report.unit) errors.unit = "Sélectionnez une unité.";
-    if (!report.location) errors.location = "Sélectionnez un emplacement.";
-    if (contracts.length > 1 && !contractId) errors.contractId = "Sélectionnez le contrat concerné.";
-    if (!signatureDataUrl) errors.signature = "Le visa du chef de chantier / représentant du contractant est requis.";
     return errors;
   }
 
@@ -164,18 +158,20 @@ export default function Formulaire6Page() {
     setSubmitState("submitting");
     setSubmitError(null);
     setStoragePath(null);
+    setReportSaved(false);
     let objectPath: string | null = null;
     const reportDetails = { dailyReport: JSON.stringify(report) };
     try {
       const doc = generateFormulaire6Pdf({ periodeDebut, periodeFin, report, signatureDataUrl: signatureDataUrl ?? "" });
       const pdfBase64 = doc.output("datauristring").split(",")[1];
       const contractNumber = selectedContract?.numeroContrat ?? "SVN";
-      doc.save(`Rapport-journalier-${contractNumber}-${periodeDebut}.pdf`);
-      const archived = await api.uploadForm6Pdf({ periodeDebut, pdfBase64 });
+      const archiveDate = isValidDate(periodeDebut) ? periodeDebut : new Date().toISOString().slice(0, 10);
+      doc.save(`Rapport-journalier-${contractNumber}-${periodeDebut || "sans-date"}.pdf`);
+      const archived = await api.uploadForm6Pdf({ periodeDebut: archiveDate, pdfBase64 });
       objectPath = archived.objectPath;
       setStoragePath(objectPath);
 
-      if (contractId) {
+      if (contractId && isValidDate(periodeDebut) && isValidDate(periodeFin)) {
         const sumIndicator = (label: string) => rowTotal(report.indicateurs.find((indicator) => indicator.label === label)?.daily ?? []);
         await api.submitForm6({
           contractId,
@@ -190,6 +186,7 @@ export default function Formulaire6Page() {
           signatureImageUrl: signatureDataUrl,
           pdfUrl: objectPath,
         });
+        setReportSaved(true);
       }
       setSubmitState("success");
     } catch (error) {
@@ -204,7 +201,7 @@ export default function Formulaire6Page() {
       <main className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-center">
         <CheckCircle2 className="h-10 w-10 text-ok" />
         <p className="mt-3 text-[15px] font-semibold text-ink">Rapport journalier généré</p>
-        <p className="mt-1 max-w-sm text-[13px] text-ink2">PDF téléchargé et archivé dans le bucket PDF ({storagePath}){contractId ? " ; rapport enregistré dans le dashboard." : ". Aucun contrat lié : le rapport ne figure pas dans le dashboard."}</p>
+        <p className="mt-1 max-w-sm text-[13px] text-ink2">PDF téléchargé et archivé dans le bucket PDF ({storagePath}){reportSaved ? " ; rapport enregistré dans le dashboard." : ". Le PDF n’est pas enregistré dans le dashboard sans contrat et période valides."}</p>
         <Button className="mt-5" variant="secondary" onClick={() => window.location.reload()}>Saisir un nouveau rapport</Button>
       </main>
     );
@@ -227,14 +224,14 @@ export default function Formulaire6Page() {
         <header className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border border-dashed border-[#83917b] bg-white px-3 py-2 sm:gap-5 sm:px-5">
           <img src={svnLogoDataUrl} alt="Logo SVN" className="h-auto w-20 object-contain sm:w-28" />
           <h1 className="text-center text-base font-bold sm:text-lg">Rapport Journalier</h1>
-          <div className="text-right text-[10px] leading-4 text-slate-700 sm:text-xs">IND_HSE_43_A<br />{dateLabel(periodeDebut || new Date().toISOString().slice(0, 10))}<br />Page 1 sur 1</div>
+          <div className="text-right text-[10px] leading-4 text-slate-700 sm:text-xs">IND_HSE_43_A<br />{dateLabel(periodeDebut)}<br />Page 1 sur 1</div>
         </header>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {!contracts.length && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">Aucun contrat disponible : le PDF pourra être téléchargé et archivé, mais il ne sera pas ajouté au dashboard.</p>}
           {contracts.length > 1 && (
             <section className="rounded-lg border border-line bg-white p-4">
-              <Field label="Contrat concerné" required error={fieldErrors.contractId}>
+              <Field label="Contrat concerné" error={fieldErrors.contractId}>
                 <Select value={contractId} onChange={(event) => setContractId(event.target.value)}>
                   <option value="">Sélectionner un contrat</option>
                   {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.numeroContrat} — {contract.libelle}</option>)}
@@ -245,11 +242,11 @@ export default function Formulaire6Page() {
 
           <section className="rounded-lg border border-line bg-white p-4">
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1.2fr]">
-              <Field label="Date de début" required error={fieldErrors.periodeDebut}><Input type="date" value={periodeDebut} onChange={(event) => setPeriodeDebut(event.target.value)} /></Field>
-              <Field label="Date de fin" required error={fieldErrors.periodeFin}><Input type="date" value={periodeFin} onChange={(event) => setPeriodeFin(event.target.value)} /></Field>
-              <Field label="Secteur" required error={fieldErrors.sector}><Select value={report.sector} onChange={(event) => setReport((current) => ({ ...current, sector: event.target.value, unit: "", location: "" }))}><option value="">Choisir un secteur</option>{sectorOptions.map((sector) => <option key={sector} value={sector}>{sector}</option>)}</Select></Field>
-              <Field label="Unité" required error={fieldErrors.unit}><Select value={report.unit} disabled={!report.sector} onChange={(event) => setReport((current) => ({ ...current, unit: event.target.value, location: "" }))}><option value="">Choisir une unité</option>{unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</Select></Field>
-              <Field label="Emplacement" required error={fieldErrors.location}><Select value={report.location} disabled={!report.unit} onChange={(event) => setReport((current) => ({ ...current, location: event.target.value }))}><option value="">Choisir un emplacement</option>{locationOptions.map((location) => <option key={location} value={location}>{location}</option>)}</Select></Field>
+              <Field label="Date de début" error={fieldErrors.periodeDebut}><Input type="date" value={periodeDebut} onChange={(event) => setPeriodeDebut(event.target.value)} /></Field>
+              <Field label="Date de fin" error={fieldErrors.periodeFin}><Input type="date" value={periodeFin} onChange={(event) => setPeriodeFin(event.target.value)} /></Field>
+              <Field label="Secteur" error={fieldErrors.sector}><Select value={report.sector} onChange={(event) => setReport((current) => ({ ...current, sector: event.target.value, unit: "", location: "" }))}><option value="">Choisir un secteur</option>{sectorOptions.map((sector) => <option key={sector} value={sector}>{sector}</option>)}</Select></Field>
+              <Field label="Unité" error={fieldErrors.unit}><Select value={report.unit} disabled={!report.sector} onChange={(event) => setReport((current) => ({ ...current, unit: event.target.value, location: "" }))}><option value="">Choisir une unité</option>{unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</Select></Field>
+              <Field label="Emplacement" error={fieldErrors.location}><Select value={report.location} disabled={!report.unit} onChange={(event) => setReport((current) => ({ ...current, location: event.target.value }))}><option value="">Choisir un emplacement</option>{locationOptions.map((location) => <option key={location} value={location}>{location}</option>)}</Select></Field>
             </div>
           </section>
 
@@ -335,7 +332,7 @@ export default function Formulaire6Page() {
           </ReportSection>
 
           <ReportSection title="Visa du chef de chantier / représentant du contractant">
-            <div className="p-4"><SignaturePad onChange={setSignatureDataUrl} error={fieldErrors.signature} signatureLabel="Signature du chef de chantier / représentant du contractant" height={120} /></div>
+            <div className="p-4"><SignaturePad onChange={setSignatureDataUrl} signatureLabel="Signature du chef de chantier / représentant du contractant" height={120} /></div>
           </ReportSection>
 
           {submitError && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">{submitError}</div>}

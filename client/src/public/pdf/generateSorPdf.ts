@@ -11,8 +11,8 @@ export interface SorPdfData {
   category: string;
   riskLevel: string;
   description: string;
-  immediateActionRequired: boolean;
-  personUnderstands: boolean;
+  immediateActionRequired: boolean | null;
+  personUnderstands: boolean | null;
   rootCause: string;
   causeClassification: string;
   preventionAction: string;
@@ -77,7 +77,7 @@ function drawCheckbox(doc: jsPDF, x: number, y: number, label: string, checked: 
   doc.text(label, x + size + 1.5, y);
 }
 
-function drawYesNoCell(doc: jsPDF, x: number, y: number, width: number, label: string, answer: boolean) {
+function drawYesNoCell(doc: jsPDF, x: number, y: number, width: number, label: string, answer: boolean | null) {
   doc.setDrawColor(...line);
   doc.setLineWidth(0.2);
   doc.rect(x, y, width, 16);
@@ -87,8 +87,8 @@ function drawYesNoCell(doc: jsPDF, x: number, y: number, width: number, label: s
   doc.setTextColor(...ink);
   doc.text(labelLines, x + 1.5, y + 3.2);
   const choiceY = y + 12.8;
-  drawCheckbox(doc, x + 2, choiceY, "Oui", answer);
-  drawCheckbox(doc, x + width / 2 + 2, choiceY, "Non", !answer);
+  drawCheckbox(doc, x + 2, choiceY, "Oui", answer === true);
+  drawCheckbox(doc, x + width / 2 + 2, choiceY, "Non", answer === false);
 }
 
 export function generateSorPdf(data: SorPdfData): jsPDF {

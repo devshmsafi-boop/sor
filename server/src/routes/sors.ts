@@ -8,22 +8,24 @@ import { createSignedReportPdfUrl, uploadSorPdf } from "../services/pdfStorage";
 import { dbFrom, dbPublicSorWriter } from "./_db";
 
 export const sorsRouter = Router();
+const categories = ["Safe behavior", "At-risk behavior", "Environment", "Equipment", "Work procedure", "PPE", "Organization", "Other"] as const;
+const risks = ["Low", "Medium", "High", "Critical"] as const;
 const publicSorSchema = z.object({
   ref: z.string().max(40).optional(),
-  observedAt: z.string().datetime(),
-  observerName: z.string().trim().min(2).max(120),
-  responsibleName: z.string().trim().min(2).max(120),
-  zone: z.string().trim().min(1).max(120),
-  category: z.enum(["Safe behavior", "At-risk behavior", "Environment", "Equipment", "Work procedure", "PPE", "Organization", "Other"]),
-  riskLevel: z.enum(["Low", "Medium", "High", "Critical"]),
-  description: z.string().trim().min(20).max(3000),
-  immediateActionRequired: z.boolean(),
-  personUnderstands: z.boolean(),
-  rootCause: z.string().trim().min(2).max(2000),
-  causeClassification: z.string().trim().min(2).max(120),
-  preventionAction: z.string().trim().min(2).max(2000),
+  observedAt: z.string().datetime().optional(),
+  observerName: z.string().trim().max(120).optional().default(""),
+  responsibleName: z.string().trim().max(120).optional().default(""),
+  zone: z.string().trim().max(120).optional().default(""),
+  category: z.enum(categories).or(z.literal("")).optional().default(""),
+  riskLevel: z.enum(risks).or(z.literal("")).optional().default(""),
+  description: z.string().trim().max(3000).optional().default(""),
+  immediateActionRequired: z.boolean().nullable().optional().default(null),
+  personUnderstands: z.boolean().nullable().optional().default(null),
+  rootCause: z.string().trim().max(2000).optional().default(""),
+  causeClassification: z.string().trim().max(120).optional().default(""),
+  preventionAction: z.string().trim().max(2000).optional().default(""),
   actionOwner: z.string().trim().max(120).optional().default(""),
-  actionDate: z.string().date(),
+  actionDate: z.string().optional().default(""),
   reportPdfBase64: z.string().max(7_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
 });
 const sorPdfUploadWindows = new Map<string, { count: number; resetAt: number }>();
@@ -73,8 +75,21 @@ sorsRouter.post(
       return fail(res, 422, "VALIDATION_ERROR", "Le fichier doit être un PDF de 5 Mo maximum.");
     }
     if (!allowSorPdfUpload(req.ip ?? "unknown")) return fail(res, 429, "UPLOAD_RATE_LIMIT", "Limite de rapports SOR atteinte. Réessayez plus tard.");
-    const pdfUrl = await uploadSorPdf(pdf, input.observedAt.slice(0, 10));
-    const submission = await createPublicSorSubmission(dbPublicSorWriter(), { ...input, ref: input.ref || `PR-${randomUUID().slice(0, 8).toUpperCase()}`, pdfUrl });
-    return created(res, { ...submission, pdfUrl });
+    const archiveDate = input.observedAt?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+    const pdfUrl = await uploadSorPdf(pdf, archiveDate);
+    if (
+      !input.observedAt ||
+      !input.zone ||
+      !categories.includes(input.category as (typeof categories)[number]) ||
+      !risks.includes(input.riskLevel as (typeof risks)[number]) ||
+      input.description.length < 20
+    ) return created(res, { ref: null, pdfUrl, saved: false });
+    const submission = await createPublicSorSubmission(dbPublicSorWriter(), {
+      ...input,
+      observedAt: input.observedAt,
+      ref: input.ref || `PR-${randomUUID().slice(0, 8).toUpperCase()}`,
+      pdfUrl,
+    });
+    return created(res, { ...submission, pdfUrl, saved: true });
   })
 );
