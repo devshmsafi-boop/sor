@@ -100,7 +100,7 @@ form6Router.post(
   "/pdf",
   asyncHandler(async (req, res) => {
     const parsed = pdfUploadSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, 422, "VALIDATION_ERROR", "Fichier PDF invalide.");
+    if (!parsed.success) return fail(res, 422, "VALIDATION_ERROR", "Date ou fichier PDF invalide. Vérifiez la date au format AAAA-MM-JJ.", parsed.error.flatten().fieldErrors);
     const pdf = Buffer.from(parsed.data.pdfBase64, "base64");
     if (pdf.length > 5 * 1024 * 1024 || pdf.toString("base64") !== parsed.data.pdfBase64 || pdf.subarray(0, 5).toString() !== "%PDF-") {
       return fail(res, 422, "VALIDATION_ERROR", "Le fichier doit être un PDF de 5 Mo maximum.");

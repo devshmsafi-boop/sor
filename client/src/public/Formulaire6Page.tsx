@@ -36,8 +36,14 @@ function createDailyReport(): DailyReportData {
   };
 }
 
+function isValidDate(value: string) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function dateLabel(value: string) {
-  if (!value) return "—";
+  if (!isValidDate(value)) return "—";
   return new Date(`${value}T00:00:00`).toLocaleDateString("fr-FR");
 }
 
@@ -137,8 +143,10 @@ export default function Formulaire6Page() {
   function validate() {
     const errors: Record<string, string> = {};
     if (!periodeDebut) errors.periodeDebut = "Date de début requise.";
+    else if (!isValidDate(periodeDebut)) errors.periodeDebut = "Saisissez une date de début valide.";
     if (!periodeFin) errors.periodeFin = "Date de fin requise.";
-    if (periodeDebut && periodeFin && periodeFin < periodeDebut) errors.periodeFin = "La date de fin doit être postérieure à la date de début.";
+    else if (!isValidDate(periodeFin)) errors.periodeFin = "Saisissez une date de fin valide.";
+    if (isValidDate(periodeDebut) && isValidDate(periodeFin) && periodeFin < periodeDebut) errors.periodeFin = "La date de fin doit être postérieure à la date de début.";
     if (!report.sector) errors.sector = "Sélectionnez un secteur.";
     if (!report.unit) errors.unit = "Sélectionnez une unité.";
     if (!report.location) errors.location = "Sélectionnez un emplacement.";
