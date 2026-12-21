@@ -7,5 +7,14 @@ import { dbFor, userTokenFrom } from "../db/client";
  * pour les applications terrain et administration.
  */
 export function dbFrom(req: Request) {
-  return dbFor(userTokenFrom(req.headers.authorization));
+  const adminAuthenticated = Boolean((req as Request & { adminAuthenticated?: boolean }).adminAuthenticated);
+  return dbFor(userTokenFrom(req.headers.authorization), adminAuthenticated);
+}
+
+export function dbPublicFrom(allowForm6Insert = false) {
+  return dbFor(null, false, allowForm6Insert);
+}
+
+export function dbPublicSorWriter() {
+  return dbFor(null, false, false, true);
 }

@@ -72,8 +72,12 @@ export interface SorDTO {
   date: string;
   time: string;
   observerId: string | null;
+  observerName: string;
   employeeId: string | null;
   teamId: string;
+  causeClassification: string;
+  reportDetails: Record<string, string | boolean>;
+  pdfUrl: string | null;
   department: string;
   zone: string;
   category: string;
@@ -171,6 +175,8 @@ export interface Form6SubmissionDTO {
   pdfUrl: string | null;
   createdAt: string;
 }
+
+export type Form6SubmissionSummaryDTO = Omit<Form6SubmissionDTO, "signatureImageUrl">;
 
 export interface OrgDTO {
   /** Nom et site proviennent de la configuration de déploiement et des données réelles, jamais d'un jeu de démonstration. */

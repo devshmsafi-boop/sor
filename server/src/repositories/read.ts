@@ -7,6 +7,8 @@ import type {
   ContractRow,
   EmployeeRow,
   Form6SubmissionRow,
+  Form6SubmissionSummaryRow,
+  ReportZoneOptionRow,
   SorRow,
   SupervisorRow,
   TeamRow,
@@ -19,6 +21,7 @@ import {
   mapContract,
   mapEmployee,
   mapForm6Submission,
+  mapForm6SubmissionSummary,
   mapSor,
   mapSupervisor,
   mapTeam,
@@ -91,9 +94,23 @@ export async function teamExists(db: PostgrestClient, teamId: string): Promise<b
   return rows.length > 0;
 }
 
+export async function loadSors(db: PostgrestClient) {
+  const rows = await db.select<SorRow>(TABLE.sors, { select: SELECT.sors, order: "observed_at.desc" });
+  return rows.map((row) => mapSor(row, ""));
+}
+
 export async function loadSorById(db: PostgrestClient, id: string) {
   const rows = await db.select<SorRow>(TABLE.sors, {
     select: SELECT.sors,
+    filters: { id: { op: "eq", value: id } },
+    limit: 1,
+  });
+  return rows[0] ?? null;
+}
+
+export async function loadSorPdfPathById(db: PostgrestClient, id: string) {
+  const rows = await db.select<{ id: string; pdf_url: string | null }>(TABLE.sors, {
+    select: "id,pdf_url",
     filters: { id: { op: "eq", value: id } },
     limit: 1,
   });
@@ -158,6 +175,14 @@ export async function loadContracts(db: PostgrestClient) {
   return rows.map(mapContract);
 }
 
+export async function loadReportZoneOptions(db: PostgrestClient) {
+  const rows = await db.select<ReportZoneOptionRow>(TABLE.reportZoneOptions, {
+    select: SELECT.reportZoneOptions,
+    order: "sort_order.asc",
+  });
+  return rows.map(({ sector, unit, location }) => ({ sector, unit, location }));
+}
+
 export async function loadContractById(db: PostgrestClient, id: string) {
   const rows = await db.select<ContractRow>(TABLE.contracts, {
     select: SELECT.contracts,
@@ -178,11 +203,11 @@ export async function contractExists(db: PostgrestClient, contractId: string): P
 
 /** Réservé admin : historique des soumissions du Formulaire n°6. */
 export async function loadForm6Submissions(db: PostgrestClient) {
-  const rows = await db.select<Form6SubmissionRow>(TABLE.form6Submissions, {
-    select: SELECT.form6Submissions,
+  const rows = await db.select<Form6SubmissionSummaryRow>(TABLE.form6Submissions, {
+    select: "id,contract_id,periode_debut,periode_fin,heures_travaillees,accidents_avec_arret,accidents_sans_arret,taux_actions_accident,nb_spa,nb_sor,taux_actions_sor,taux_actions_evaluations,observations,pdf_url,created_at",
     order: "created_at.desc",
   });
-  return rows.map(mapForm6Submission);
+  return rows.map(mapForm6SubmissionSummary);
 }
 
 export async function loadForm6SubmissionRowById(db: PostgrestClient, id: string) {
@@ -197,4 +222,13 @@ export async function loadForm6SubmissionRowById(db: PostgrestClient, id: string
 export async function loadForm6SubmissionById(db: PostgrestClient, id: string) {
   const row = await loadForm6SubmissionRowById(db, id);
   return row ? mapForm6Submission(row) : null;
+}
+
+export async function loadForm6PdfPathById(db: PostgrestClient, id: string) {
+  const rows = await db.select<{ id: string; pdf_url: string | null }>(TABLE.form6Submissions, {
+    select: "id,pdf_url",
+    filters: { id: { op: "eq", value: id } },
+    limit: 1,
+  });
+  return rows[0] ?? null;
 }

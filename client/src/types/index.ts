@@ -100,6 +100,7 @@ export interface SorObservation {
   date: string;
   time: string;
   observerId: ID | null;
+  observerName: string;
   employeeId: ID | null;
   teamId: ID;
   department: DepartmentName;
@@ -111,6 +112,9 @@ export interface SorObservation {
   immediateAction: string;
   rootCause: string;
   correctiveAction: string;
+  causeClassification: string;
+  reportDetails: Record<string, string | boolean>;
+  pdfUrl: string | null;
   status: SorStatus;
   attachments: { name: string; kind: "photo" | "document" }[];
   validatedBy: string | null;

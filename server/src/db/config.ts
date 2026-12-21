@@ -55,13 +55,12 @@ export function isDbConfigured(): boolean {
   return Boolean(dbConfig.anonKey);
 }
 
-/** Key used for the `apikey` header (always anon — the JWT decides the role). */
+/** Public API key for unauthenticated requests. */
 export function apiKey(): string {
-  return dbConfig.anonKey || dbConfig.serviceRoleKey;
+  return dbConfig.anonKey;
 }
 
-/** Bearer token for a request: forwarded end-user JWT, or explicit service role. */
+/** Bearer token for a request authenticated by an external identity provider. */
 export function bearerFor(userToken?: string | null): string {
-  if (dbConfig.authMode === "service") return dbConfig.serviceRoleKey || apiKey();
-  return userToken && userToken.length > 0 ? userToken : dbConfig.anonKey || dbConfig.serviceRoleKey;
+  return userToken && userToken.length > 0 ? userToken : dbConfig.anonKey;
 }

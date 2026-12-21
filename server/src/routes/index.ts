@@ -1,6 +1,8 @@
 import { Router } from "express";
 import type { NextFunction, Request, Response } from "express";
 import { healthRouter } from "./health";
+import { authRouter } from "./auth";
+import { requireAdmin } from "../lib/adminAuth";
 import { employeesRouter } from "./employees";
 import { kpisRouter } from "./kpis";
 import { sorsRouter } from "./sors";
@@ -19,11 +21,24 @@ export const apiRouter = Router();
 /**
  * Verrou lecture seule — premier middleware de l'API.
  *
- * Refuse toute méthode d'écriture AVANT le handler : aucune lecture de
- * contrôle, aucune requête réseau, aucune écriture partielle. Couvre POST,
- * PATCH, PUT, DELETE et tout verbe ajouté ultérieurement.
+ * Refuse les écritures avant les handlers, sauf les soumissions publiques
+ * dédiées au Formulaire 6 et au SOR; elles ont leurs propres validations et
+ * restrictions RLS. Toutes les autres écritures restent bloquées.
  */
+apiRouter.use("/auth", authRouter);
+apiRouter.use("/health", healthRouter);
+apiRouter.use((req, res, next) => {
+  if (
+    (req.method === "GET" && (req.path === "/contracts" || req.path === "/form6/zones")) ||
+    (req.method === "POST" &&
+      (req.path === "/form6" || req.path === "/form6/pdf" || req.path === "/sors/public"))
+  ) {
+    return next();
+  }
+  return requireAdmin(req, res, next);
+});
 apiRouter.use((req, _res, next) => {
+  if (req.method === "POST" && (req.path === "/form6/pdf" || req.path === "/form6" || req.path === "/sors/public")) return next();
   try {
     assertWritesAllowed(req.method);
   } catch (err) {
@@ -31,8 +46,6 @@ apiRouter.use((req, _res, next) => {
   }
   return next();
 });
-
-apiRouter.use("/health", healthRouter);
 apiRouter.use("/bootstrap", bootstrapRouter);
 apiRouter.use("/employees", employeesRouter);
 apiRouter.use("/kpis", kpisRouter);

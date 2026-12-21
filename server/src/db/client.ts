@@ -51,7 +51,12 @@ function buildQuery(opts: SelectOptions): string {
 }
 
 export class PostgrestClient {
-  constructor(private readonly userToken?: string | null) {}
+  constructor(
+    private readonly userToken?: string | null,
+    private readonly adminAuthenticated = false,
+    private readonly allowPublicForm6Insert = false,
+    private readonly allowPublicSorInsert = false
+  ) {}
 
   private async request<T>(
     table: string,
@@ -60,9 +65,11 @@ export class PostgrestClient {
     body?: unknown,
     extraHeaders: Record<string, string> = {}
   ): Promise<T> {
-    // Premier contrôle de `request()` : avant la configuration, avant
-    // l'URL, avant fetch. Une écriture ne peut pas atteindre le réseau.
-    assertWritesAllowed(method);
+    const isAllowedPublicInsert =
+      method === "POST" &&
+      ((this.allowPublicForm6Insert && table === "form6_submissions") ||
+        (this.allowPublicSorInsert && table === "sor_observations"));
+    if (!isAllowedPublicInsert) assertWritesAllowed(method);
     if (!isDbConfigured()) {
       throw new DbError(
         "DB_NOT_CONFIGURED",
@@ -71,9 +78,10 @@ export class PostgrestClient {
       );
     }
     const url = `${dbConfig.url}${dbConfig.restPath}/${table}${query ? `?${query}` : ""}`;
+    const useServiceRole = this.adminAuthenticated && dbConfig.authMode === "service" && dbConfig.allowServiceRole;
     const headers: Record<string, string> = {
-      apikey: apiKey(),
-      Authorization: `Bearer ${bearerFor(this.userToken)}`,
+      apikey: useServiceRole ? dbConfig.serviceRoleKey : apiKey(),
+      Authorization: `Bearer ${useServiceRole ? dbConfig.serviceRoleKey : bearerFor(this.userToken)}`,
       Accept: "application/json",
       "Accept-Profile": dbConfig.schema,
       ...extraHeaders,
@@ -125,6 +133,10 @@ export class PostgrestClient {
     return Array.isArray(result) ? result : [];
   }
 
+  async insertMinimal(table: string, row: Record<string, unknown>): Promise<void> {
+    await this.request<null>(table, "POST", "", row, { Prefer: "return=minimal" });
+  }
+
   async update<T>(table: string, filters: Filters, patch: Record<string, unknown>): Promise<T[]> {
     const result = await this.request<T[]>(table, "PATCH", buildQuery({ select: "*", filters }), patch, {
       Prefer: "return=representation",
@@ -160,8 +172,13 @@ export class PostgrestClient {
   }
 }
 
-export function dbFor(userToken?: string | null): PostgrestClient {
-  return new PostgrestClient(userToken);
+export function dbFor(
+  userToken?: string | null,
+  adminAuthenticated = false,
+  allowPublicForm6Insert = false,
+  allowPublicSorInsert = false
+): PostgrestClient {
+  return new PostgrestClient(userToken, adminAuthenticated, allowPublicForm6Insert, allowPublicSorInsert);
 }
 
 /** Bearer token of the incoming request, if any (forwarded to PostgREST). */
